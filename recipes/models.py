@@ -509,3 +509,61 @@ class RecipeMedia(models.Model):
     def __str__(self) -> str:
         label = "Portada" if self.is_cover else f"Foto #{self.order}"
         return f"{self.recipe.name} — {label}"
+
+
+class RecipeFavorite(models.Model):
+    """Receta marcada como favorita por un usuario."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="favorite_recipes")
+    recipe = models.ForeignKey(Recipe, on_delete=models.CASCADE, related_name="favorites")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("user", "recipe")
+        ordering = ["-created_at"]
+        verbose_name = _("Receta favorita")
+        verbose_name_plural = _("Recetas favoritas")
+
+    def __str__(self) -> str:
+        return f"{self.user} ★ {self.recipe}"
+
+
+class RecipeNote(models.Model):
+    """Nota y valoración personal privada de un usuario sobre una receta."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="recipe_notes")
+    recipe = models.ForeignKey(Recipe, on_delete=models.CASCADE, related_name="user_notes")
+    rating = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        choices=[(i, f"{i} ★") for i in range(1, 6)],
+        verbose_name=_("Valoración (1-5)"),
+    )
+    note = models.TextField(blank=True, verbose_name=_("Nota personal"))
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("user", "recipe")
+        verbose_name = _("Nota personal de receta")
+        verbose_name_plural = _("Notas personales de recetas")
+
+    def __str__(self) -> str:
+        return f"Nota de {self.user} en {self.recipe}"
+
+
+class RecipeCollection(models.Model):
+    """Colección personal de recetas (ej. 'Cenas rápidas', 'Semana de volumen')."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="recipe_collections")
+    name = models.CharField(max_length=120, verbose_name=_("Nombre"))
+    recipes = models.ManyToManyField(Recipe, blank=True, related_name="collections", verbose_name=_("Recetas"))
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("user", "name")
+        ordering = ["name"]
+        verbose_name = _("Colección")
+        verbose_name_plural = _("Colecciones")
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.user})"

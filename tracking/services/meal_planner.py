@@ -544,14 +544,20 @@ class AdaptiveMealPlanner:
                 continue
             recipe_pool.append({
                 "id": r.id,
+                "recipe_id": r.id,
                 "name": r.name,
                 "kcal": per_s["kcal"],
                 "protein": per_s["protein"],
                 "fat": per_s["fat"],
                 "carbs": per_s["carbs"],
+                "is_dash": r.is_dash_friendly,
+                "sodium_mg": float(r.cached_sodium_mg_per_serving),
                 "log_weight": logged_recipe_weights.get(r.id, 0.0),
             })
-        recipe_pool.sort(key=lambda r: (r["log_weight"] > 0, r["log_weight"], r["protein"]), reverse=True)
+        recipe_pool.sort(
+            key=lambda r: (r["is_dash"], r["log_weight"] > 0, r["log_weight"], r["protein"]),
+            reverse=True,
+        )
 
         # 2) Alimentos básicos habituales agrupados por rol nutricional
         seen_keys = set()
@@ -593,7 +599,7 @@ class AdaptiveMealPlanner:
             unit = unit_override or item.get("unit", "g")
             qty = round(item.get("qty", 1) * factor) if unit == "g" else round(factor, 1)
             qty_str = qty_str_override or (f"{qty} {unit}" if unit == "g" else f"{qty:g} {unit}")
-            foods.append({
+            entry = {
                 "name": item["name"],
                 "qty_str": qty_str,
                 "qty": qty,
@@ -602,7 +608,11 @@ class AdaptiveMealPlanner:
                 "fat": round(item["fat"] * factor),
                 "carbs": round(item["carbs"] * factor),
                 "kcal": round(item["kcal"] * factor),
-            })
+            }
+            if item.get("recipe_id"):
+                entry["recipe_id"] = item["recipe_id"]
+                entry["is_dash"] = item.get("is_dash", False)
+            foods.append(entry)
             used_names.add(item["name"])
 
         used_recipe = False
@@ -1109,6 +1119,14 @@ class AdaptiveMealPlanner:
                         f"{weekly_kcal_target} kcal (~{avg_target} kcal/día)."
                     )
 
+        planned_recipe_ids = []
+        for p in plans:
+            for meal_data in p.get("meals", {}).values():
+                for item in meal_data.get("foods", []):
+                    rid = item.get("recipe_id")
+                    if rid and rid not in planned_recipe_ids:
+                        planned_recipe_ids.append(rid)
+
         return {
             "weekly_kcal": weekly_kcal_target,
             "weekly_kcal_planned": weekly_kcal_planned,
@@ -1126,6 +1144,7 @@ class AdaptiveMealPlanner:
             "weekly_carbs": target_carbs_weekly,
             "weekly_carbs_planned": weekly_carbs_planned,
             "target_carbs": self.target_carbs,
+            "planned_recipe_ids": planned_recipe_ids,
             "meal_advice": {
                 "desayuno": breakfast_advice,
                 "comida": lunch_advice,

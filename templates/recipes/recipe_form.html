@@ -1,301 +1,766 @@
 {% extends "recipes/base.html" %}
-{% block title %}{% if object %}Editar Receta{% else %}Nueva Receta{% endif %} — Salud App{% endblock %}
+{% block title %}{% if object %}Editar «{{ object.name }}»{% else %}Nueva Receta{% endif %} — Recetas · egalvez.es{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-lg-9">
-        <div class="row mb-4 align-items-center">
-            <div class="col">
-                <h1 class="h3 mb-0 text-white">
-                    <i class="bi bi-book text-warning me-2"></i>{% if object %}Editar Receta{% else %}Nueva Receta{% endif %}
-                </h1>
-                <p class="text-muted mb-0 small">Define los ingredientes y cantidades para el cálculo automático de nutrientes</p>
-            </div>
-            <div class="col-auto">
-                <a href="{% url 'recipe_list' %}" class="btn btn-outline-secondary">
-                    <i class="bi bi-arrow-left me-1"></i> Volver a Recetas
-                </a>
-            </div>
-        </div>
-
-        <div class="card shadow-sm mb-4">
-            <div class="card-header">
-                <i class="bi bi-pencil-square text-warning me-2"></i>Detalles de la Receta
-            </div>
-            <div class="card-body">
-                <form method="post" enctype="multipart/form-data">
-                    {% csrf_token %}
-                    {% if form.non_field_errors %}
-                        <div class="alert alert-danger mb-3">{{ form.non_field_errors }}</div>
-                    {% endif %}
-                    
-                    <div class="row g-3 mb-3">
-                        <div class="col-md-8">
-                            <label class="form-label fw-semibold text-light">Nombre de la Receta *</label>
-                            {{ form.name }}
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label fw-semibold text-light">Raciones *</label>
-                            {{ form.servings }}
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label text-muted">Descripción corta</label>
-                            {{ form.description }}
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label text-muted">Instrucciones de Preparación</label>
-                            {{ form.instructions }}
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label text-muted">
-                                <i class="bi bi-youtube text-danger me-1"></i>Vídeo de YouTube (opcional)
-                            </label>
-                            {{ form.video_url }}
-                            {% if form.video_url.errors %}
-                                <div class="text-danger small mt-1">{{ form.video_url.errors }}</div>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <div class="border-bottom border-secondary border-opacity-25 pb-2 mb-3 mt-4">
-                        <h5 class="text-warning mb-0 fw-bold">
-                            <i class="bi bi-images me-2"></i>Fotos de la Receta
-                        </h5>
-                        <p class="text-muted small mb-0">JPG, PNG o WebP (máx. 10 MB). Se convierten automáticamente a WebP optimizado.</p>
-                    </div>
-
-                    {{ media_formset.management_form }}
-                    <div class="mb-4">
-                        {% for mform in media_formset %}
-                        <div class="row g-2 mb-2 p-2 rounded border border-secondary border-opacity-25 align-items-center">
-                            {{ mform.id }}
-                            {% if mform.instance.pk and mform.instance.image_thumb %}
-                            <div class="col-auto">
-                                <img src="{{ mform.instance.image_thumb.url }}" alt="{{ mform.instance.effective_alt }}"
-                                     style="width: 72px; height: 54px; object-fit: cover;" class="rounded">
-                            </div>
-                            {% endif %}
-                            <div class="col-md-4">
-                                <label class="form-label small text-muted mb-1">Imagen</label>
-                                {{ mform.image }}
-                                {% if mform.image.errors %}<div class="text-danger small">{{ mform.image.errors }}</div>{% endif %}
-                            </div>
-                            <div class="col-md-3">
-                                <label class="form-label small text-muted mb-1">Texto alternativo</label>
-                                {{ mform.alt_text }}
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label small text-muted mb-1">Pie de foto</label>
-                                {{ mform.caption }}
-                            </div>
-                            <div class="col-auto pt-3">
-                                <div class="form-check">
-                                    {{ mform.is_cover }}
-                                    <label class="form-check-label small" for="{{ mform.is_cover.id_for_label }}">Portada</label>
-                                </div>
-                            </div>
-                            {% if mform.instance.pk %}
-                            <div class="col-auto pt-3">
-                                <div class="form-check">
-                                    {{ mform.DELETE }}
-                                    <label class="form-check-label text-danger small" for="{{ mform.DELETE.id_for_label }}">
-                                        <i class="bi bi-trash"></i>
-                                    </label>
-                                </div>
-                            </div>
-                            {% endif %}
-                        </div>
-                        {% endfor %}
-                    </div>
-
-                    <div class="d-flex justify-content-between align-items-center border-bottom border-secondary border-opacity-25 pb-2 mb-3 mt-4">
-                        <h5 class="text-warning mb-0 fw-bold">
-                            <i class="bi bi-list-check me-2"></i>Ingredientes de la Receta
-                        </h5>
-                        <button type="button" class="btn btn-sm btn-outline-info" id="add-ingredient-btn">
-                            <i class="bi bi-plus-lg me-1"></i> Añadir Ingrediente
-                        </button>
-                    </div>
-
-                    {{ ingredients.management_form }}
-                    <div id="ingredient-list">
-                        {% for ingredient_form in ingredients %}
-                        <div class="row g-2 mb-2 ingredient-row align-items-center p-2 rounded border border-secondary border-opacity-25">
-                            <div class="col-md-6">
-                                <label class="form-label small text-muted d-block mb-1">Alimento</label>
-                                {{ ingredient_form.id }}
-                                {{ ingredient_form.food }}
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label small text-muted d-block mb-1">Cantidad (gramos)</label>
-                                {{ ingredient_form.quantity_g }}
-                            </div>
-                            <div class="col-md-2 text-center pt-3">
-                                {% if ingredient_form.instance.pk %}
-                                <div class="form-check d-inline-block">
-                                    {{ ingredient_form.DELETE }}
-                                    <label class="form-check-label text-danger small" for="{{ ingredient_form.DELETE.id_for_label }}">
-                                        <i class="bi bi-trash"></i>
-                                    </label>
-                                </div>
-                                {% else %}
-                                <button type="button" class="btn btn-sm btn-outline-danger remove-ingredient-btn" title="Eliminar fila">
-                                    <i class="bi bi-x-lg"></i>
-                                </button>
-                                {% endif %}
-                            </div>
-                        </div>
-                        {% endfor %}
-                    </div>
-
-                    <!-- Resumen nutricional en vivo de la receta -->
-                    <div class="p-3 rounded border border-secondary border-opacity-25 my-4">
-                        <h6 class="text-warning mb-2 fw-semibold"><i class="bi bi-calculator me-1"></i> Resumen Nutricional Estimado de la Receta</h6>
-                        <div class="row text-center">
-                            <div class="col">
-                                <span class="small text-muted d-block">Peso Total</span>
-                                <span class="fw-bold text-light" id="recipe-live-total-weight">0 g</span>
-                            </div>
-                            <div class="col">
-                                <span class="small text-muted d-block">Calorías Totales</span>
-                                <span class="fw-bold text-warning" id="recipe-live-total-cal">0 kcal</span>
-                            </div>
-                            <div class="col">
-                                <span class="small text-muted d-block">Proteínas</span>
-                                <span class="fw-bold text-info" id="recipe-live-total-prot">0 g</span>
-                            </div>
-                            <div class="col">
-                                <span class="small text-muted d-block">Grasas</span>
-                                <span class="fw-bold text-danger" id="recipe-live-total-fat">0 g</span>
-                            </div>
-                            <div class="col">
-                                <span class="small text-muted d-block">Carbohidratos</span>
-                                <span class="fw-bold text-success" id="recipe-live-total-carbs">0 g</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
-                        <a href="{% url 'recipe_list' %}" class="btn btn-outline-secondary px-4">Cancelar</a>
-                        <button type="submit" class="btn btn-warning px-5 fw-bold">
-                            <i class="bi bi-check-circle me-1"></i> {% if object %}Guardar Cambios{% else %}Guardar Receta{% endif %}
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
+  <div class="col-lg-10">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <h1 class="h3 font-serif fw-bold mb-0">
+          <i class="bi bi-journal-richtext me-2" style="color: var(--rec-accent);"></i>
+          {% if object %}Editar receta{% else %}Nueva receta{% endif %}
+        </h1>
+        <p class="text-muted small mb-0">Completa los datos, ingredientes, pasos y fotos sin pasar por el panel de administración.</p>
+      </div>
+      <a href="{% if object %}{% url 'recipe_detail' object.pk %}{% else %}{% url 'recipe_list' %}{% endif %}" class="btn btn-sm btn-rec-outline">
+        <i class="bi bi-arrow-left me-1"></i>Volver
+      </a>
     </div>
-</div>
 
-<!-- Template oculto para añadir nuevas filas limpias -->
-<div id="empty-ingredient-form" class="d-none">
-    <div class="row g-2 mb-2 ingredient-row align-items-center p-2 rounded border border-secondary border-opacity-25">
-        <div class="col-md-6">
-            <label class="form-label small text-muted d-block mb-1">Alimento</label>
-            {{ ingredients.empty_form.id }}
-            {{ ingredients.empty_form.food }}
+    <!-- Barra nutricional en vivo por ración -->
+    <div class="rec-panel p-3 mb-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <span class="small fw-semibold" style="color: var(--rec-accent);">
+          <i class="bi bi-calculator me-1"></i>Estimación nutricional en vivo (por ración)
+        </span>
+        <span id="live-dash-badge" class="badge badge-dash">Apta DASH</span>
+      </div>
+      <div class="row g-2 text-center">
+        <div class="col-4 col-md-2"><div class="macro-box py-2"><div class="macro-value fs-6" id="live-kcal">0</div><div class="macro-label">kcal</div></div></div>
+        <div class="col-4 col-md-2"><div class="macro-box py-2"><div class="macro-value fs-6" id="live-prot">0 g</div><div class="macro-label">Proteína</div></div></div>
+        <div class="col-4 col-md-2"><div class="macro-box py-2"><div class="macro-value fs-6" id="live-carbs">0 g</div><div class="macro-label">Hidratos</div></div></div>
+        <div class="col-4 col-md-2"><div class="macro-box py-2"><div class="macro-value fs-6" id="live-fat">0 g</div><div class="macro-label">Grasas</div></div></div>
+        <div class="col-4 col-md-2"><div class="macro-box py-2"><div class="macro-value fs-6" id="live-sodium">0 mg</div><div class="macro-label">Sodio</div></div></div>
+        <div class="col-4 col-md-2"><div class="macro-box py-2"><div class="macro-value fs-6" id="live-weight">0 g</div><div class="macro-label">Peso total</div></div></div>
+      </div>
+    </div>
+
+    <!-- Navegación por pasos del editor -->
+    <ul class="nav nav-pills rec-wizard-nav gap-2 mb-3" id="editorTabs" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="tab-basics" data-bs-toggle="pill" data-bs-target="#pane-basics" type="button" role="tab">
+          1. Datos y clasificación
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="tab-ingredients" data-bs-toggle="pill" data-bs-target="#pane-ingredients" type="button" role="tab">
+          2. Ingredientes
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="tab-steps" data-bs-toggle="pill" data-bs-target="#pane-steps" type="button" role="tab">
+          3. Pasos
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="tab-media" data-bs-toggle="pill" data-bs-target="#pane-media" type="button" role="tab">
+          4. Fotos y vídeo
+        </button>
+      </li>
+    </ul>
+
+    <form method="post" enctype="multipart/form-data" class="rec-editor-form" id="recipeEditorForm">
+      {% csrf_token %}
+
+      {% if form.errors or ingredients.errors or steps.errors or media_formset.errors %}
+        <div class="alert alert-danger small" role="alert">
+          <strong>Revisa los campos con error antes de guardar:</strong>
+          {{ form.non_field_errors }}
+          {{ ingredients.non_form_errors }}
+          {{ steps.non_form_errors }}
+          {{ media_formset.non_form_errors }}
         </div>
-        <div class="col-md-4">
-            <label class="form-label small text-muted d-block mb-1">Cantidad (gramos)</label>
-            {{ ingredients.empty_form.quantity_g }}
-        </div>
-        <div class="col-md-2 text-center pt-3">
-            <button type="button" class="btn btn-sm btn-outline-danger remove-ingredient-btn" title="Eliminar fila">
-                <i class="bi bi-x-lg"></i>
+      {% endif %}
+
+      <div class="tab-content">
+        <!-- PASO 1: DATOS Y CLASIFICACIÓN -->
+        <div class="tab-pane fade show active" id="pane-basics" role="tabpanel" aria-labelledby="tab-basics">
+          <div class="rec-panel p-3 p-md-4 mb-3">
+            <h2 class="h5 font-serif fw-bold mb-3">Información básica</h2>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="{{ form.name.id_for_label }}" class="form-label fw-semibold">Nombre de la receta *</label>
+                <span id="hint-name" class="field-hint">Título descriptivo y claro para el recetario.</span>
+                <input type="text" name="{{ form.name.html_name }}" id="{{ form.name.id_for_label }}"
+                       value="{{ form.name.value|default:'' }}" class="form-control" required
+                       aria-describedby="hint-name" data-error="err-name"
+                       placeholder="ej. Salmón al horno con verduras">
+                <div id="err-name" class="field-error-msg">Error: introduce un nombre para la receta.</div>
+                {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors }}</div>{% endif %}
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="{{ form.servings.id_for_label }}" class="form-label fw-semibold">Raciones *</label>
+                <span id="hint-servings" class="field-hint">Entre 1 y 50 raciones.</span>
+                <input type="number" name="{{ form.servings.html_name }}" id="{{ form.servings.id_for_label }}"
+                       value="{{ form.servings.value|default:1 }}" class="form-control" min="1" max="50" required
+                       aria-describedby="hint-servings" data-error="err-servings">
+                <div id="err-servings" class="field-error-msg">Error: indica al menos 1 ración.</div>
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="{{ form.status.id_for_label }}" class="form-label fw-semibold">Estado</label>
+                <span class="field-hint">Borrador/Privada solo visible para ti.</span>
+                {{ form.status }}
+              </div>
+              <div class="col-12">
+                <label for="{{ form.description.id_for_label }}" class="form-label fw-semibold">Descripción corta</label>
+                {{ form.description }}
+              </div>
+            </div>
+
+            <hr class="my-4">
+            <h3 class="h6 font-serif fw-bold mb-3">Tiempos, dificultad y rendimiento</h3>
+            <div class="row g-3">
+              <div class="col-4 col-md-2">
+                <label for="{{ form.prep_time_min.id_for_label }}" class="form-label small">Preparación (min)</label>
+                {{ form.prep_time_min }}
+              </div>
+              <div class="col-4 col-md-2">
+                <label for="{{ form.cook_time_min.id_for_label }}" class="form-label small">Cocción (min)</label>
+                {{ form.cook_time_min }}
+              </div>
+              <div class="col-4 col-md-2">
+                <label for="{{ form.rest_time_min.id_for_label }}" class="form-label small">Reposo (min)</label>
+                {{ form.rest_time_min }}
+              </div>
+              <div class="col-6 col-md-2">
+                <label for="{{ form.difficulty.id_for_label }}" class="form-label small">Dificultad</label>
+                {{ form.difficulty }}
+              </div>
+              <div class="col-6 col-md-2">
+                <label for="{{ form.cost_level.id_for_label }}" class="form-label small">Coste</label>
+                {{ form.cost_level }}
+              </div>
+              <div class="col-6 col-md-2">
+                <label for="{{ form.seasonality.id_for_label }}" class="form-label small">Temporada</label>
+                {{ form.seasonality }}
+              </div>
+              <div class="col-6 col-md-4">
+                <label for="{{ form.cooked_weight_g.id_for_label }}" class="form-label small">Peso final cocinado (g)</label>
+                <span class="field-hint">Opcional. Mejora el cálculo por 100 g de plato terminado.</span>
+                {{ form.cooked_weight_g }}
+              </div>
+            </div>
+
+            <hr class="my-4">
+            <h3 class="h6 font-serif fw-bold mb-3">Categorías, etiquetas y utensilios</h3>
+            <div class="row g-3">
+              <div class="col-md-4">
+                <span class="form-label small fw-semibold d-block">Categorías</span>
+                <div class="checkbox-grid border rounded p-2 bg-light" style="max-height: 160px; overflow-y: auto;">
+                  {{ form.categories }}
+                </div>
+              </div>
+              <div class="col-md-4">
+                <span class="form-label small fw-semibold d-block">Etiquetas</span>
+                <div class="checkbox-grid border rounded p-2 bg-light" style="max-height: 160px; overflow-y: auto;">
+                  {{ form.tags }}
+                </div>
+              </div>
+              <div class="col-md-4">
+                <span class="form-label small fw-semibold d-block">Utensilios</span>
+                <div class="checkbox-grid border rounded p-2 bg-light" style="max-height: 160px; overflow-y: auto;">
+                  {{ form.utensils }}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end">
+            <button type="button" class="btn btn-rec-outline wizard-next" data-target="#tab-ingredients">
+              Siguiente: Ingredientes <i class="bi bi-arrow-right ms-1"></i>
             </button>
+          </div>
         </div>
-    </div>
+
+        <!-- PASO 2: INGREDIENTES -->
+        <div class="tab-pane fade" id="pane-ingredients" role="tabpanel" aria-labelledby="tab-ingredients">
+          <div class="rec-panel p-3 p-md-4 mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div>
+                <h2 class="h5 font-serif fw-bold mb-0">Ingredientes</h2>
+                <span class="small text-muted">Indica gramos directamente o elige una medida casera para calcularlos.</span>
+              </div>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-rec-outline" data-bs-toggle="modal" data-bs-target="#quickFoodModal">
+                  <i class="bi bi-plus-circle me-1"></i>Crear alimento rápido
+                </button>
+                <button type="button" class="btn btn-sm btn-rec-primary" id="add-ingredient-btn">
+                  <i class="bi bi-plus-lg me-1"></i>Añadir ingrediente
+                </button>
+              </div>
+            </div>
+
+            {{ ingredients.management_form }}
+            <div id="ingredient-list" class="d-flex flex-column gap-2">
+              {% for iform in ingredients %}
+              <div class="row g-2 p-2 rounded border bg-light align-items-end ingredient-row">
+                {{ iform.id }}
+                {{ iform.order }}
+                <div class="col-md-4">
+                  <label class="form-label small text-muted mb-1">Alimento</label>
+                  {{ iform.food }}
+                </div>
+                <div class="col-6 col-md-2">
+                  <label class="form-label small text-muted mb-1">Gramos (g)</label>
+                  {{ iform.quantity_g }}
+                  {% if iform.quantity_g.errors %}<div class="text-danger small">{{ iform.quantity_g.errors }}</div>{% endif %}
+                </div>
+                <div class="col-6 col-md-2">
+                  <label class="form-label small text-muted mb-1">Medida casera</label>
+                  {{ iform.household_measure }}
+                </div>
+                <div class="col-4 col-md-1">
+                  <label class="form-label small text-muted mb-1">Cant.</label>
+                  {{ iform.household_quantity }}
+                </div>
+                <div class="col-6 col-md-2">
+                  <label class="form-label small text-muted mb-1">Nota</label>
+                  {{ iform.notes }}
+                </div>
+                <div class="col-2 col-md-1 text-end">
+                  {% if iform.instance.pk %}
+                    <div class="form-check d-inline-block" title="Eliminar ingrediente">
+                      {{ iform.DELETE }}
+                      <label class="form-check-label text-danger small" for="{{ iform.DELETE.id_for_label }}"><i class="bi bi-trash"></i></label>
+                    </div>
+                  {% else %}
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-row-btn" title="Quitar fila">
+                      <i class="bi bi-x-lg"></i>
+                    </button>
+                  {% endif %}
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between">
+            <button type="button" class="btn btn-rec-outline wizard-prev" data-target="#tab-basics">
+              <i class="bi bi-arrow-left me-1"></i>Datos
+            </button>
+            <button type="button" class="btn btn-rec-outline wizard-next" data-target="#tab-steps">
+              Siguiente: Pasos <i class="bi bi-arrow-right ms-1"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- PASO 3: PASOS ESTRUCTURADOS REORDENABLES -->
+        <div class="tab-pane fade" id="pane-steps" role="tabpanel" aria-labelledby="tab-steps">
+          <div class="rec-panel p-3 p-md-4 mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div>
+                <h2 class="h5 font-serif fw-bold mb-0">Pasos de elaboración</h2>
+                <span class="small text-muted">Arrastra los pasos o usa las flechas ↑ ↓ para reordenarlos.</span>
+              </div>
+              <button type="button" class="btn btn-sm btn-rec-primary" id="add-step-btn">
+                <i class="bi bi-plus-lg me-1"></i>Añadir paso
+              </button>
+            </div>
+
+            {{ steps.management_form }}
+            <div id="step-list" class="d-flex flex-column gap-3">
+              {% for sform in steps %}
+              <div class="step-editor-row p-3" draggable="true">
+                {{ sform.id }}
+                {{ sform.order }}
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="drag-handle" title="Arrastrar para reordenar"><i class="bi bi-grip-vertical fs-5"></i></span>
+                    <span class="badge badge-soft step-badge">Paso {{ forloop.counter }}</span>
+                  </div>
+                  <div class="d-flex align-items-center gap-1">
+                    <button type="button" class="btn btn-sm btn-rec-outline step-up-btn" title="Subir paso"><i class="bi bi-arrow-up"></i></button>
+                    <button type="button" class="btn btn-sm btn-rec-outline step-down-btn" title="Bajar paso"><i class="bi bi-arrow-down"></i></button>
+                    {% if sform.instance.pk %}
+                      <div class="form-check ms-2 mb-0" title="Eliminar paso">
+                        {{ sform.DELETE }}
+                        <label class="form-check-label text-danger small" for="{{ sform.DELETE.id_for_label }}"><i class="bi bi-trash"></i></label>
+                      </div>
+                    {% else %}
+                      <button type="button" class="btn btn-sm btn-outline-danger remove-step-btn ms-1" title="Quitar paso">
+                        <i class="bi bi-x-lg"></i>
+                      </button>
+                    {% endif %}
+                  </div>
+                </div>
+                <div class="row g-2">
+                  <div class="col-12">
+                    <label class="form-label small text-muted mb-1">Instrucción</label>
+                    {{ sform.instruction }}
+                  </div>
+                  <div class="col-md-5">
+                    <label class="form-label small text-muted mb-1">Consejo opcional</label>
+                    {{ sform.tip }}
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label small text-muted mb-1">Temporizador (segundos)</label>
+                    {{ sform.timer_seconds }}
+                  </div>
+                  <div class="col-md-4">
+                    <label class="form-label small text-muted mb-1">Foto del paso (opcional)</label>
+                    {{ sform.image }}
+                  </div>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+
+            <details class="mt-4 pt-3 border-top">
+              <summary class="small text-muted" style="cursor: pointer;">Notas / preparación en texto libre (opcional)</summary>
+              <div class="mt-2">{{ form.instructions }}</div>
+            </details>
+          </div>
+
+          <div class="d-flex justify-content-between">
+            <button type="button" class="btn btn-rec-outline wizard-prev" data-target="#tab-ingredients">
+              <i class="bi bi-arrow-left me-1"></i>Ingredientes
+            </button>
+            <button type="button" class="btn btn-rec-outline wizard-next" data-target="#tab-media">
+              Siguiente: Fotos y vídeo <i class="bi bi-arrow-right ms-1"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- PASO 4: FOTOS Y VÍDEO -->
+        <div class="tab-pane fade" id="pane-media" role="tabpanel" aria-labelledby="tab-media">
+          <div class="rec-panel p-3 p-md-4 mb-3">
+            <h2 class="h5 font-serif fw-bold mb-3">Vídeo de YouTube</h2>
+            <div class="mb-4">
+              <label for="{{ form.video_url.id_for_label }}" class="form-label small fw-semibold">
+                <i class="bi bi-youtube text-danger me-1"></i>URL del vídeo (opcional)
+              </label>
+              <span id="hint-video" class="field-hint">Ejemplo: https://www.youtube.com/watch?v=... o https://youtu.be/...</span>
+              {{ form.video_url }}
+              {% if form.video_url.errors %}<div class="text-danger small mt-1">{{ form.video_url.errors }}</div>{% endif %}
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top pt-3 mb-3">
+              <div>
+                <h2 class="h5 font-serif fw-bold mb-0">Fotos de la receta</h2>
+                <span class="small text-muted">JPG, PNG o WebP (máx. 10 MB). Se optimizan automáticamente a WebP.</span>
+              </div>
+              <button type="button" class="btn btn-sm btn-rec-primary" id="add-media-btn">
+                <i class="bi bi-plus-lg me-1"></i>Añadir foto
+              </button>
+            </div>
+
+            {{ media_formset.management_form }}
+            <div id="media-list" class="d-flex flex-column gap-2">
+              {% for mform in media_formset %}
+              <div class="row g-2 p-2 rounded border bg-light align-items-center media-row">
+                {{ mform.id }}
+                {% if mform.instance.pk and mform.instance.image_thumb %}
+                <div class="col-auto">
+                  <img src="{{ mform.instance.image_thumb.url }}" alt="{{ mform.instance.effective_alt }}"
+                       style="width: 72px; height: 54px; object-fit: cover;" class="rounded">
+                </div>
+                {% endif %}
+                <div class="col-md-4">
+                  <label class="form-label small text-muted mb-1">Imagen</label>
+                  {{ mform.image }}
+                  {% if mform.image.errors %}<div class="text-danger small">{{ mform.image.errors }}</div>{% endif %}
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label small text-muted mb-1">Texto alternativo</label>
+                  {{ mform.alt_text }}
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label small text-muted mb-1">Pie de foto</label>
+                  {{ mform.caption }}
+                </div>
+                <div class="col-auto pt-3">
+                  <div class="form-check">
+                    {{ mform.is_cover }}
+                    <label class="form-check-label small" for="{{ mform.is_cover.id_for_label }}">Portada</label>
+                  </div>
+                </div>
+                {% if mform.instance.pk %}
+                <div class="col-auto pt-3">
+                  <div class="form-check">
+                    {{ mform.DELETE }}
+                    <label class="form-check-label text-danger small" for="{{ mform.DELETE.id_for_label }}"><i class="bi bi-trash"></i></label>
+                  </div>
+                </div>
+                {% endif %}
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-between">
+            <button type="button" class="btn btn-rec-outline wizard-prev" data-target="#tab-steps">
+              <i class="bi bi-arrow-left me-1"></i>Pasos
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra fija de guardado -->
+      <div class="rec-panel p-3 mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <a href="{% if object %}{% url 'recipe_detail' object.pk %}{% else %}{% url 'recipe_list' %}{% endif %}" class="btn btn-rec-outline">
+          Cancelar
+        </a>
+        <button type="submit" class="btn btn-rec-primary px-4">
+          <i class="bi bi-check-circle me-1"></i>{% if object %}Guardar cambios{% else %}Guardar receta{% endif %}
+        </button>
+      </div>
+    </form>
+  </div>
 </div>
 
-{{ available_foods|json_script:"initial-foods-data" }}
+<!-- Plantillas vacías para clonar filas dinámicamente -->
+<template id="empty-ingredient-template">
+  <div class="row g-2 p-2 rounded border bg-light align-items-end ingredient-row">
+    {{ ingredients.empty_form.id }}
+    {{ ingredients.empty_form.order }}
+    <div class="col-md-4"><label class="form-label small text-muted mb-1">Alimento</label>{{ ingredients.empty_form.food }}</div>
+    <div class="col-6 col-md-2"><label class="form-label small text-muted mb-1">Gramos (g)</label>{{ ingredients.empty_form.quantity_g }}</div>
+    <div class="col-6 col-md-2"><label class="form-label small text-muted mb-1">Medida casera</label>{{ ingredients.empty_form.household_measure }}</div>
+    <div class="col-4 col-md-1"><label class="form-label small text-muted mb-1">Cant.</label>{{ ingredients.empty_form.household_quantity }}</div>
+    <div class="col-6 col-md-2"><label class="form-label small text-muted mb-1">Nota</label>{{ ingredients.empty_form.notes }}</div>
+    <div class="col-2 col-md-1 text-end">
+      <button type="button" class="btn btn-sm btn-outline-danger remove-row-btn" title="Quitar fila"><i class="bi bi-x-lg"></i></button>
+    </div>
+  </div>
+</template>
+
+<template id="empty-step-template">
+  <div class="step-editor-row p-3" draggable="true">
+    {{ steps.empty_form.id }}
+    {{ steps.empty_form.order }}
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <div class="d-flex align-items-center gap-2">
+        <span class="drag-handle" title="Arrastrar para reordenar"><i class="bi bi-grip-vertical fs-5"></i></span>
+        <span class="badge badge-soft step-badge">Paso</span>
+      </div>
+      <div class="d-flex align-items-center gap-1">
+        <button type="button" class="btn btn-sm btn-rec-outline step-up-btn" title="Subir paso"><i class="bi bi-arrow-up"></i></button>
+        <button type="button" class="btn btn-sm btn-rec-outline step-down-btn" title="Bajar paso"><i class="bi bi-arrow-down"></i></button>
+        <button type="button" class="btn btn-sm btn-outline-danger remove-step-btn ms-1" title="Quitar paso"><i class="bi bi-x-lg"></i></button>
+      </div>
+    </div>
+    <div class="row g-2">
+      <div class="col-12"><label class="form-label small text-muted mb-1">Instrucción</label>{{ steps.empty_form.instruction }}</div>
+      <div class="col-md-5"><label class="form-label small text-muted mb-1">Consejo opcional</label>{{ steps.empty_form.tip }}</div>
+      <div class="col-md-3"><label class="form-label small text-muted mb-1">Temporizador (segundos)</label>{{ steps.empty_form.timer_seconds }}</div>
+      <div class="col-md-4"><label class="form-label small text-muted mb-1">Foto del paso (opcional)</label>{{ steps.empty_form.image }}</div>
+    </div>
+  </div>
+</template>
+
+<template id="empty-media-template">
+  <div class="row g-2 p-2 rounded border bg-light align-items-center media-row">
+    {{ media_formset.empty_form.id }}
+    <div class="col-md-4"><label class="form-label small text-muted mb-1">Imagen</label>{{ media_formset.empty_form.image }}</div>
+    <div class="col-md-3"><label class="form-label small text-muted mb-1">Texto alternativo</label>{{ media_formset.empty_form.alt_text }}</div>
+    <div class="col-md-2"><label class="form-label small text-muted mb-1">Pie de foto</label>{{ media_formset.empty_form.caption }}</div>
+    <div class="col-auto pt-3"><div class="form-check">{{ media_formset.empty_form.is_cover }}<label class="form-check-label small">Portada</label></div></div>
+    <div class="col-auto pt-3"><button type="button" class="btn btn-sm btn-outline-danger remove-media-btn"><i class="bi bi-x-lg"></i></button></div>
+  </div>
+</template>
+
+{{ available_foods|json_script:"available-foods-data" }}
 {% endblock content %}
+
+{% block extra_modal %}
+<!-- Modal para crear un alimento al vuelo -->
+<div class="modal fade" id="quickFoodModal" tabindex="-1" aria-labelledby="quickFoodModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title font-serif" id="quickFoodModalLabel">Crear alimento rápido (por 100 g)</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <div id="quick-food-error" class="alert alert-danger small d-none"></div>
+        <div class="mb-2">
+          <label for="qf-name" class="form-label small fw-semibold">Nombre *</label>
+          <input id="qf-name" type="text" class="form-control form-control-sm" required placeholder="ej. Queso batido 0%">
+        </div>
+        <div class="mb-2">
+          <label for="qf-category" class="form-label small">Categoría</label>
+          <select id="qf-category" class="form-select form-select-sm">
+            <option value="">Sin categoría</option>
+            {% for c in food_categories %}
+              <option value="{{ c.id }}">{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row g-2">
+          <div class="col-6"><label for="qf-kcal" class="form-label small">Energía (kcal)</label><input id="qf-kcal" type="number" step="0.1" class="form-control form-control-sm"></div>
+          <div class="col-6"><label for="qf-prot" class="form-label small">Proteínas (g)</label><input id="qf-prot" type="number" step="0.1" class="form-control form-control-sm"></div>
+          <div class="col-6"><label for="qf-carbs" class="form-label small">Hidratos (g)</label><input id="qf-carbs" type="number" step="0.1" class="form-control form-control-sm"></div>
+          <div class="col-6"><label for="qf-fat" class="form-label small">Grasas (g)</label><input id="qf-fat" type="number" step="0.1" class="form-control form-control-sm"></div>
+          <div class="col-6"><label for="qf-sodium" class="form-label small">Sodio (mg)</label><input id="qf-sodium" type="number" step="0.1" class="form-control form-control-sm"></div>
+          <div class="col-6"><label for="qf-fiber" class="form-label small">Fibra (g)</label><input id="qf-fiber" type="number" step="0.1" class="form-control form-control-sm"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-rec-outline" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-sm btn-rec-primary" id="save-quick-food-btn">Guardar alimento</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock extra_modal %}
 
 {% block extra_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const addBtn = document.getElementById('add-ingredient-btn');
-    const list = document.getElementById('ingredient-list');
-    const totalForms = document.querySelector('#id_ingredients-TOTAL_FORMS');
-    const emptyTemplate = document.getElementById('empty-ingredient-form');
+  const foodsData = JSON.parse(document.getElementById('available-foods-data').textContent || '[]');
+  const foodMap = new Map(foodsData.map(f => [String(f.id), f]));
 
-    let foodMap = {};
-    const initialFoodsElem = document.getElementById('initial-foods-data');
-    if (initialFoodsElem) {
-        try {
-            const arr = JSON.parse(initialFoodsElem.textContent);
-            if (Array.isArray(arr)) {
-                arr.forEach(f => { foodMap[f.id] = f; });
-            }
-        } catch(e) {}
+  // 1. Navegación Siguiente / Anterior del asistente
+  document.querySelectorAll('.wizard-next, .wizard-prev').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetTab = document.querySelector(btn.dataset.target);
+      if (targetTab) bootstrap.Tab.getOrCreateInstance(targetTab).show();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  // 2. Validación accesible sincronizada con :user-invalid
+  const form = document.getElementById('recipeEditorForm');
+  const linkError = (el, shown) => {
+    const errId = el.dataset.error;
+    if (!errId) return;
+    const ids = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== errId);
+    if (shown) ids.push(errId);
+    if (ids.length) el.setAttribute('aria-describedby', ids.join(' '));
+    else el.removeAttribute('aria-describedby');
+  };
+  const syncAria = (el) => {
+    if (!el.matches?.('input, select, textarea')) return;
+    const invalid = el.matches(':user-invalid');
+    el.setAttribute('aria-invalid', invalid ? 'true' : 'false');
+    linkError(el, invalid);
+  };
+  form.querySelectorAll('input, select, textarea').forEach(el => {
+    if (!el.hasAttribute('aria-invalid')) el.setAttribute('aria-invalid', 'false');
+  });
+  form.addEventListener('blur', e => syncAria(e.target), true);
+  form.addEventListener('input', e => syncAria(e.target));
+  form.addEventListener('invalid', e => {
+    syncAria(e.target);
+    // Abrir la pestaña donde está el campo inválido para que el usuario lo vea
+    const pane = e.target.closest('.tab-pane');
+    if (pane && !pane.classList.contains('active')) {
+      const tabBtn = document.querySelector(`[data-bs-target="#${pane.id}"]`);
+      if (tabBtn) bootstrap.Tab.getOrCreateInstance(tabBtn).show();
+    }
+  }, true);
+
+  // 3. Cálculo nutricional en vivo por ración + medidas caseras
+  const servingsEl = document.getElementById('id_servings');
+  function recalcLiveNutrition() {
+    const servings = Math.max(1, parseInt(servingsEl?.value || '1', 10) || 1);
+    let weight = 0, kcal = 0, prot = 0, carbs = 0, fat = 0, sodium = 0;
+
+    document.querySelectorAll('#ingredient-list .ingredient-row').forEach(row => {
+      const del = row.querySelector('input[type="checkbox"][name$="-DELETE"]');
+      if (del && del.checked) return;
+      const foodId = row.querySelector('.ing-food-select')?.value;
+      const grams = parseFloat(row.querySelector('.ing-grams-input')?.value) || 0;
+      const food = foodMap.get(String(foodId));
+      if (!food || grams <= 0) return;
+      weight += grams;
+      const factor = (grams / 100.0) * ((food.edible_portion || 100.0) / 100.0);
+      kcal += (food.energy_kcal || 0) * factor;
+      prot += (food.proteins_g || 0) * factor;
+      carbs += (food.carbohydrates_g || 0) * factor;
+      fat += (food.lipids_g || 0) * factor;
+      sodium += (food.sodium_mg || 0) * factor;
+    });
+
+    const naSrv = sodium / servings;
+    document.getElementById('live-kcal').textContent = Math.round(kcal / servings);
+    document.getElementById('live-prot').textContent = (prot / servings).toFixed(1) + ' g';
+    document.getElementById('live-carbs').textContent = (carbs / servings).toFixed(1) + ' g';
+    document.getElementById('live-fat').textContent = (fat / servings).toFixed(1) + ' g';
+    document.getElementById('live-sodium').textContent = Math.round(naSrv) + ' mg';
+    document.getElementById('live-weight').textContent = Math.round(weight) + ' g';
+
+    const badge = document.getElementById('live-dash-badge');
+    if (naSrv <= 500) {
+      badge.className = 'badge badge-dash';
+      badge.textContent = 'Apta DASH (≤ 500 mg Na/ración)';
+    } else {
+      badge.className = 'badge badge-allergen';
+      badge.textContent = 'Sodio elevado (> 500 mg/ración)';
+    }
+  }
+
+  function bindIngredientRow(row) {
+    const foodSel = row.querySelector('.ing-food-select');
+    const measSel = row.querySelector('.ing-measure-select');
+    const hhQty = row.querySelector('.ing-hh-qty-input');
+    const gramsIn = row.querySelector('.ing-grams-input');
+
+    function filterMeasures() {
+      if (!foodSel || !measSel) return;
+      const food = foodMap.get(String(foodSel.value));
+      const allowed = new Set((food?.measures || []).map(m => String(m.id)));
+      Array.from(measSel.options).forEach(opt => {
+        if (!opt.value) { opt.hidden = false; return; }
+        opt.hidden = allowed.size > 0 ? !allowed.has(opt.value) : true;
+      });
+      if (measSel.value && !allowed.has(measSel.value)) measSel.value = '';
     }
 
-    function recalculateRecipeTotals() {
-        let totalWeight = 0.0;
-        let totalCal = 0.0;
-        let totalProt = 0.0;
-        let totalFat = 0.0;
-        let totalCarbs = 0.0;
-
-        document.querySelectorAll('#ingredient-list .ingredient-row').forEach(row => {
-            const delCheckbox = row.querySelector('input[name$="-DELETE"]');
-            if (delCheckbox && delCheckbox.checked) return;
-
-            const foodSelect = row.querySelector('select[name$="-food"]');
-            const qtyInput = row.querySelector('input[name$="-quantity_g"]');
-
-            const foodId = foodSelect ? foodSelect.value : null;
-            const qty = qtyInput && qtyInput.value ? parseFloat(qtyInput.value) : 0;
-
-            if (foodId && foodMap[foodId] && qty > 0) {
-                const f = foodMap[foodId];
-                const factor = qty / 100.0;
-                totalWeight += qty;
-                totalCal += (f.energy_kcal || 0) * factor;
-                totalProt += (f.proteins_g || 0) * factor;
-                totalFat += (f.lipids_g || 0) * factor;
-                totalCarbs += (f.carbohydrates_g || 0) * factor;
-            }
-        });
-
-        document.getElementById('recipe-live-total-weight').textContent = `${Math.round(totalWeight)} g`;
-        document.getElementById('recipe-live-total-cal').textContent = `${Math.round(totalCal)} kcal`;
-        document.getElementById('recipe-live-total-prot').textContent = `${totalProt.toFixed(1)} g`;
-        document.getElementById('recipe-live-total-fat').textContent = `${totalFat.toFixed(1)} g`;
-        document.getElementById('recipe-live-total-carbs').textContent = `${totalCarbs.toFixed(1)} g`;
+    function applyMeasureToGrams() {
+      const food = foodMap.get(String(foodSel?.value));
+      const m = (food?.measures || []).find(x => String(x.id) === String(measSel?.value));
+      const q = parseFloat(hhQty?.value) || 0;
+      if (m && q > 0 && gramsIn) {
+        gramsIn.value = (m.grams * q).toFixed(1);
+        recalcLiveNutrition();
+      }
     }
 
-    function bindRow(row) {
-        const sel = row.querySelector('select[name$="-food"]');
-        const qty = row.querySelector('input[name$="-quantity_g"]');
-        const delCheck = row.querySelector('input[name$="-DELETE"]');
-        const removeBtn = row.querySelector('.remove-ingredient-btn');
+    foodSel?.addEventListener('change', () => { filterMeasures(); recalcLiveNutrition(); });
+    measSel?.addEventListener('change', applyMeasureToGrams);
+    hhQty?.addEventListener('input', applyMeasureToGrams);
+    gramsIn?.addEventListener('input', recalcLiveNutrition);
+    row.querySelector('.remove-row-btn')?.addEventListener('click', () => { row.remove(); recalcLiveNutrition(); });
+    filterMeasures();
+  }
 
-        if (sel) sel.addEventListener('change', recalculateRecipeTotals);
-        if (qty) qty.addEventListener('input', recalculateRecipeTotals);
-        if (delCheck) delCheck.addEventListener('change', recalculateRecipeTotals);
-        if (removeBtn) {
-            removeBtn.addEventListener('click', function() {
-                row.remove();
-                recalculateRecipeTotals();
-            });
-        }
+  document.querySelectorAll('#ingredient-list .ingredient-row').forEach(bindIngredientRow);
+  servingsEl?.addEventListener('input', recalcLiveNutrition);
+  recalcLiveNutrition();
+
+  // Añadir fila de ingrediente
+  document.getElementById('add-ingredient-btn')?.addEventListener('click', () => {
+    const totalForms = document.getElementById('id_ingredients-TOTAL_FORMS');
+    const idx = parseInt(totalForms.value, 10);
+    const tpl = document.getElementById('empty-ingredient-template').innerHTML.replaceAll('__prefix__', idx);
+    const wrap = document.createElement('div');
+    wrap.innerHTML = tpl.trim();
+    const row = wrap.firstElementChild;
+    document.getElementById('ingredient-list').appendChild(row);
+    totalForms.value = idx + 1;
+    bindIngredientRow(row);
+  });
+
+  // 4. Pasos dinámicos + reordenación (flechas + drag & drop)
+  const stepList = document.getElementById('step-list');
+  function renumberSteps() {
+    stepList.querySelectorAll('.step-editor-row').forEach((row, i) => {
+      const orderInput = row.querySelector('.step-order-input');
+      if (orderInput) orderInput.value = i + 1;
+      const badge = row.querySelector('.step-badge');
+      if (badge) badge.textContent = `Paso ${i + 1}`;
+    });
+  }
+
+  let draggedStep = null;
+  function bindStepRow(row) {
+    row.querySelector('.step-up-btn')?.addEventListener('click', () => {
+      if (row.previousElementSibling) { stepList.insertBefore(row, row.previousElementSibling); renumberSteps(); }
+    });
+    row.querySelector('.step-down-btn')?.addEventListener('click', () => {
+      if (row.nextElementSibling) { stepList.insertBefore(row.nextElementSibling, row); renumberSteps(); }
+    });
+    row.querySelector('.remove-step-btn')?.addEventListener('click', () => { row.remove(); renumberSteps(); });
+    row.addEventListener('dragstart', () => { draggedStep = row; row.classList.add('dragging'); });
+    row.addEventListener('dragend', () => { row.classList.remove('dragging'); draggedStep = null; renumberSteps(); });
+    row.addEventListener('dragover', e => {
+      e.preventDefault();
+      if (!draggedStep || draggedStep === row) return;
+      const rect = row.getBoundingClientRect();
+      if (e.clientY < rect.top + rect.height / 2) stepList.insertBefore(draggedStep, row);
+      else stepList.insertBefore(draggedStep, row.nextElementSibling);
+    });
+  }
+
+  stepList.querySelectorAll('.step-editor-row').forEach(bindStepRow);
+  renumberSteps();
+
+  document.getElementById('add-step-btn')?.addEventListener('click', () => {
+    const totalForms = document.getElementById('id_steps-TOTAL_FORMS');
+    const idx = parseInt(totalForms.value, 10);
+    const tpl = document.getElementById('empty-step-template').innerHTML.replaceAll('__prefix__', idx);
+    const wrap = document.createElement('div');
+    wrap.innerHTML = tpl.trim();
+    const row = wrap.firstElementChild;
+    stepList.appendChild(row);
+    totalForms.value = idx + 1;
+    bindStepRow(row);
+    renumberSteps();
+  });
+
+  // 5. Añadir fila de foto
+  document.getElementById('add-media-btn')?.addEventListener('click', () => {
+    const totalForms = document.getElementById('id_media-TOTAL_FORMS');
+    const idx = parseInt(totalForms.value, 10);
+    const tpl = document.getElementById('empty-media-template').innerHTML.replaceAll('__prefix__', idx);
+    const wrap = document.createElement('div');
+    wrap.innerHTML = tpl.trim();
+    const row = wrap.firstElementChild;
+    row.querySelector('.remove-media-btn')?.addEventListener('click', () => row.remove());
+    document.getElementById('media-list').appendChild(row);
+    totalForms.value = idx + 1;
+  });
+
+  // 6. Crear alimento rápido al vuelo (AJAX -> api_food_create)
+  document.getElementById('save-quick-food-btn')?.addEventListener('click', async () => {
+    const errBox = document.getElementById('quick-food-error');
+    errBox.classList.add('d-none');
+    const name = document.getElementById('qf-name').value.trim();
+    if (!name) {
+      errBox.textContent = 'El nombre del alimento es obligatorio.';
+      errBox.classList.remove('d-none');
+      return;
     }
+    const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    const payload = {
+      name,
+      category: document.getElementById('qf-category').value || null,
+      energy_kcal: document.getElementById('qf-kcal').value || null,
+      proteins_g: document.getElementById('qf-prot').value || null,
+      carbohydrates_g: document.getElementById('qf-carbs').value || null,
+      lipids_g: document.getElementById('qf-fat').value || null,
+      sodium_mg: document.getElementById('qf-sodium').value || null,
+      fiber_g: document.getElementById('qf-fiber').value || null,
+    };
+    try {
+      const resp = await fetch("{% url 'api_food_create' %}", {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+        body: JSON.stringify(payload),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        errBox.textContent = data.error || 'No se pudo crear el alimento.';
+        errBox.classList.remove('d-none');
+        return;
+      }
+      const f = data.food;
+      f.sodium_mg = parseFloat(payload.sodium_mg) || 0;
+      f.edible_portion = 100.0;
+      f.measures = [];
+      foodMap.set(String(f.id), f);
 
-    document.querySelectorAll('#ingredient-list .ingredient-row').forEach(bindRow);
-    recalculateRecipeTotals();
+      // Añadir el nuevo alimento a todos los selects (incluyendo la plantilla vacía)
+      document.querySelectorAll('.ing-food-select').forEach(sel => {
+        sel.add(new Option(f.name, f.id));
+      });
+      const emptySelect = document.getElementById('empty-ingredient-template').content.querySelector('.ing-food-select');
+      if (emptySelect) emptySelect.add(new Option(f.name, f.id));
 
-    if (addBtn && list && totalForms && emptyTemplate) {
-        addBtn.addEventListener('click', function() {
-            const current = parseInt(totalForms.value);
-            const html = emptyTemplate.innerHTML.replace(/__prefix__/g, current);
-            list.insertAdjacentHTML('beforeend', html);
-            totalForms.value = current + 1;
-
-            const newRow = list.lastElementChild;
-            bindRow(newRow);
-            recalculateRecipeTotals();
-        });
+      // Seleccionarlo en la primera fila vacía si existe
+      const emptyRowSel = Array.from(document.querySelectorAll('#ingredient-list .ing-food-select')).find(s => !s.value);
+      if (emptyRowSel) {
+        emptyRowSel.value = String(f.id);
+        emptyRowSel.dispatchEvent(new Event('change'));
+      }
+      bootstrap.Modal.getInstance(document.getElementById('quickFoodModal')).hide();
+      document.getElementById('qf-name').value = '';
+    } catch (e) {
+      errBox.textContent = 'Error de conexión al crear el alimento.';
+      errBox.classList.remove('d-none');
     }
+  });
 });
 </script>
 {% endblock extra_js %}

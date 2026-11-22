@@ -1,0 +1,100 @@
+{% extends "recipes/base.html" %}
+{% load site_urls %}
+{% block title %}{{ food.name }} — Alimentos · Recetas{% endblock %}
+
+{% block content %}
+<nav aria-label="Ruta de navegación" class="mb-3">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'recipe_list' %}" class="text-decoration-none text-muted">Recetas</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'recetas_food_list' %}" class="text-decoration-none text-muted">Alimentos</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ food.name }}</li>
+  </ol>
+</nav>
+
+<header class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <h1 class="rec-detail-title mb-1">{{ food.name }}</h1>
+    <div class="d-flex flex-wrap gap-2 small text-muted">
+      {% if food.category %}<span><i class="bi bi-tag me-1"></i>{{ food.category.name }}</span>{% endif %}
+      <span><i class="bi bi-calendar3 me-1"></i>{{ food.get_seasonality_display }}</span>
+      {% if food.edible_portion %}<span><i class="bi bi-pie-chart me-1"></i>Porción comestible: {{ food.edible_portion }}%</span>{% endif %}
+    </div>
+    {% if food.description %}<p class="text-muted mt-2 mb-0">{{ food.description }}</p>{% endif %}
+  </div>
+  <a href="{% tension_url 'food_detail' food.pk %}" class="btn btn-sm btn-rec-outline">
+    <i class="bi bi-box-arrow-up-right me-1"></i>Ver en Salud App
+  </a>
+</header>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <section class="rec-panel p-3 p-md-4">
+      <h2 class="h5 font-serif fw-bold mb-3">Composición nutricional (por 100 g)</h2>
+      <div class="row g-2 mb-3">
+        <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ food.energy_kcal|default:"—" }}</div><div class="macro-label">kcal</div></div></div>
+        <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ food.proteins_g|default:"—" }}g</div><div class="macro-label">Proteína</div></div></div>
+        <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ food.carbohydrates_g|default:"—" }}g</div><div class="macro-label">Hidratos</div></div></div>
+        <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ food.lipids_g|default:"—" }}g</div><div class="macro-label">Grasas</div></div></div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm small mb-0">
+          <tbody>
+            <tr><td class="text-muted">Fibra</td><td class="text-end">{{ food.fiber_g|default:"—" }} g</td><td class="text-muted ps-3">Índice glucémico</td><td class="text-end">{{ food.glycemic_index|default:"—" }}</td></tr>
+            <tr><td class="text-muted">Sodio</td><td class="text-end">{{ food.sodium_mg|default:"—" }} mg</td><td class="text-muted ps-3">Potasio</td><td class="text-end">{{ food.potassium_mg|default:"—" }} mg</td></tr>
+            <tr><td class="text-muted">Calcio</td><td class="text-end">{{ food.calcium_mg|default:"—" }} mg</td><td class="text-muted ps-3">Hierro</td><td class="text-end">{{ food.iron_mg|default:"—" }} mg</td></tr>
+            <tr><td class="text-muted">Magnesio</td><td class="text-end">{{ food.magnesium_mg|default:"—" }} mg</td><td class="text-muted ps-3">Vitamina C</td><td class="text-end">{{ food.vitamin_c_mg|default:"—" }} mg</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-5 d-flex flex-column gap-3">
+    <section class="rec-panel p-3 p-md-4">
+      <h2 class="h6 font-serif fw-bold mb-2">Alérgenos</h2>
+      {% if food.allergens.all %}
+        <div class="d-flex flex-wrap gap-2">
+          {% for al in food.allergens.all %}
+            <span class="badge badge-allergen py-2 px-3">{{ al.name }}</span>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">Sin alérgenos declarados.</p>
+      {% endif %}
+    </section>
+
+    <section class="rec-panel p-3 p-md-4">
+      <h2 class="h6 font-serif fw-bold mb-2">Medidas caseras</h2>
+      {% if food.household_measures.all %}
+        <ul class="list-unstyled small mb-0">
+          {% for m in food.household_measures.all %}
+            <li class="d-flex justify-content-between py-1 border-bottom">
+              <span>1 {{ m.name }}</span>
+              <strong>{{ m.grams|floatformat:0 }} g</strong>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="small text-muted mb-0">No hay medidas caseras registradas para este alimento.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+
+<section aria-labelledby="recipes-with-food-heading">
+  <h2 id="recipes-with-food-heading" class="h4 font-serif fw-bold mb-3">
+    Recetas con {{ food.name }}
+  </h2>
+  {% if recipes_using_food %}
+    <div class="row row-cols-1 row-cols-md-3 g-3">
+      {% for recipe in recipes_using_food %}
+        {% include "recipes/_recipe_card.html" with recipe=recipe is_lcp=False %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="rec-panel p-4 text-center text-muted small">
+      Todavía no hay recetas que utilicen este alimento.
+    </div>
+  {% endif %}
+</section>
+{% endblock content %}

@@ -1,0 +1,61 @@
+<div class="col rec-card-wrapper">
+  <article class="rec-card">
+    <a href="{% url 'recipe_detail' recipe.pk %}" class="rec-card-media" aria-label="Ver receta {{ recipe.name }}">
+      {% with cover=recipe.cover_media %}
+        {% if cover %}
+          <img src="{{ cover.image_thumb.url|default:cover.image.url }}"
+               srcset="{{ cover.srcset }}"
+               sizes="(max-width: 767px) 100vw, (max-width: 1199px) 50vw, 33vw"
+               alt="{{ cover.effective_alt }}"
+               {% if is_lcp %}fetchpriority="high"{% else %}loading="lazy"{% endif %}>
+        {% else %}
+          <div class="rec-card-placeholder" aria-hidden="true">
+            <i class="bi bi-egg-fried"></i>
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <div class="position-absolute top-0 start-0 end-0 d-flex justify-content-between p-2">
+        <div class="d-flex flex-wrap gap-1">
+          {% if recipe.status != 'published' %}
+            <span class="badge text-bg-dark opacity-75">{{ recipe.get_status_display }}</span>
+          {% endif %}
+          {% if recipe.is_dash_friendly and recipe.cached_kcal_per_serving > 0 %}
+            <span class="badge badge-dash"><i class="bi bi-heart-pulse me-1"></i>DASH</span>
+          {% endif %}
+        </div>
+        {% if recipe.youtube_embed_url %}
+          <span class="badge text-bg-danger"><i class="bi bi-play-fill"></i> Vídeo</span>
+        {% endif %}
+      </div>
+    </a>
+
+    <div class="p-3 d-flex flex-column flex-grow-1">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+        <h3 class="mb-0">
+          <a href="{% url 'recipe_detail' recipe.pk %}" class="rec-card-title stretched-link">{{ recipe.name }}</a>
+        </h3>
+      </div>
+
+      {% if recipe.description %}
+        <p class="small text-muted mb-3">{{ recipe.description|truncatechars:95 }}</p>
+      {% else %}
+        <p class="small text-muted mb-3">Receta para {{ recipe.servings }} ración{{ recipe.servings|pluralize:"es" }}.</p>
+      {% endif %}
+
+      <div class="mt-auto pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted">
+        <div class="d-flex align-items-center gap-2">
+          {% if recipe.total_time_min %}
+            <span><i class="bi bi-clock me-1"></i>{{ recipe.total_time_min }} min</span>
+          {% endif %}
+          <span class="rec-card-meta-secondary"><i class="bi bi-speedometer2 me-1"></i>{{ recipe.get_difficulty_display }}</span>
+        </div>
+        <div class="d-flex align-items-center gap-2 fw-semibold text-dark">
+          <span>{{ recipe.cached_kcal_per_serving|floatformat:0 }} kcal</span>
+          <span class="text-muted">·</span>
+          <span>{{ recipe.cached_proteins_per_serving|floatformat:0 }} g prot</span>
+        </div>
+      </div>
+    </div>
+  </article>
+</div>

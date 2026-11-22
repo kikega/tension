@@ -1,0 +1,96 @@
+{% extends "recipes/base.html" %}
+{% load site_urls %}
+{% block title %}Alimentos — Recetas · egalvez.es{% endblock %}
+
+{% block content %}
+<header class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h1 class="rec-hero-title mb-1">Alimentos</h1>
+    <p class="text-muted mb-0">Composición nutricional por 100 g, alérgenos y recetas asociadas.</p>
+  </div>
+  <a href="{% tension_url 'food_list' %}" class="btn btn-sm btn-rec-outline">
+    <i class="bi bi-box-arrow-up-right me-1"></i>Gestionar en Salud App
+  </a>
+</header>
+
+<section class="rec-panel p-3 mb-4">
+  <form method="get" class="row g-2 align-items-end">
+    <div class="col-md-6">
+      <label for="food-q" class="form-label small text-muted mb-1">Buscar alimento</label>
+      <input id="food-q" type="search" name="q" value="{{ query }}" class="form-control form-control-sm" placeholder="ej. salmón, avena, tomate…">
+    </div>
+    <div class="col-md-4">
+      <label for="food-cat" class="form-label small text-muted mb-1">Categoría</label>
+      <select id="food-cat" name="category" class="form-select form-select-sm">
+        <option value="">Todas las categorías</option>
+        {% for cat in categories %}
+          <option value="{{ cat.id }}" {% if selected_category == cat.id|stringformat:'s' %}selected{% endif %}>{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 d-grid">
+      <button type="submit" class="btn btn-sm btn-rec-primary">Filtrar</button>
+    </div>
+  </form>
+</section>
+
+{% if foods %}
+<div class="rec-panel overflow-hidden">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr class="small text-muted">
+          <th class="ps-3">Alimento</th>
+          <th>Categoría</th>
+          <th class="text-end">Energía</th>
+          <th class="text-end">Prot.</th>
+          <th class="text-end">HC</th>
+          <th class="text-end">Grasas</th>
+          <th class="text-end pe-3">Sodio</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for food in foods %}
+        <tr>
+          <td class="ps-3">
+            <a href="{% url 'recetas_food_detail' food.pk %}" class="fw-semibold text-decoration-none text-dark">
+              {{ food.name }}
+            </a>
+            {% if food.allergens.all %}
+              <div class="mt-1">
+                {% for al in food.allergens.all %}
+                  <span class="badge badge-allergen" style="font-size: 0.7rem;">{{ al.name }}</span>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </td>
+          <td class="small text-muted">{{ food.category.name|default:"—" }}</td>
+          <td class="text-end small fw-semibold">{{ food.energy_kcal|default:"—" }} kcal</td>
+          <td class="text-end small">{{ food.proteins_g|default:"—" }} g</td>
+          <td class="text-end small">{{ food.carbohydrates_g|default:"—" }} g</td>
+          <td class="text-end small">{{ food.lipids_g|default:"—" }} g</td>
+          <td class="text-end small pe-3">{{ food.sodium_mg|default:"—" }} mg</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if is_paginated %}
+<nav class="mt-4 d-flex justify-content-center" aria-label="Paginación de alimentos">
+  <ul class="pagination pagination-sm">
+    {% if page_obj.has_previous %}
+      <li class="page-item"><a class="page-link" href="?q={{ query|urlencode }}&category={{ selected_category }}&page={{ page_obj.previous_page_number }}">Anterior</a></li>
+    {% endif %}
+    <li class="page-item disabled"><span class="page-link">Página {{ page_obj.number }} de {{ paginator.num_pages }}</span></li>
+    {% if page_obj.has_next %}
+      <li class="page-item"><a class="page-link" href="?q={{ query|urlencode }}&category={{ selected_category }}&page={{ page_obj.next_page_number }}">Siguiente</a></li>
+    {% endif %}
+  </ul>
+</nav>
+{% endif %}
+{% else %}
+<div class="rec-panel p-4 text-center text-muted">No se encontraron alimentos.</div>
+{% endif %}
+{% endblock content %}

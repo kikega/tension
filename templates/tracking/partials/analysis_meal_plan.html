@@ -1,3 +1,4 @@
+{% load site_urls %}
 {% if meal_ml_insights %}
 <div class="row mb-4">
     {% for insight in meal_ml_insights %}
@@ -15,9 +16,17 @@
 
 {% if meal_planner_debug %}
 <div class="card border-secondary border-opacity-25 mb-4">
-    <div class="card-header d-flex justify-content-between align-items-center">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
         <span><i class="bi bi-bullseye me-2 text-warning"></i>Objetivos Semanales</span>
-        <span class="badge bg-secondary">7 días</span>
+        <div class="d-flex align-items-center gap-2">
+            {% if meal_planner_debug.planned_recipe_ids %}
+            <a href="{% recetas_url 'shopping_list' %}?{% for rid in meal_planner_debug.planned_recipe_ids %}r={{ rid }}{% if not forloop.last %}&{% endif %}{% endfor %}"
+               class="btn btn-sm btn-outline-warning">
+                <i class="bi bi-cart3 me-1"></i>Lista de la compra semanal
+            </a>
+            {% endif %}
+            <span class="badge bg-secondary">7 días</span>
+        </div>
     </div>
     <div class="card-body">
         <div class="row text-center">
@@ -192,7 +201,18 @@
                             <thead><tr><th>Alimento / Receta</th><th class="text-end">Cant.</th></tr></thead>
                             <tbody>
                                 {% for food in day.meals.comida.foods %}
-                                <tr><td>{{ food.name }}</td><td class="text-end">{{ food.qty_str }}</td></tr>
+                                <tr>
+                                    <td>
+                                        {% if food.recipe_id %}
+                                            <a href="{% recetas_url 'recipe_detail' food.recipe_id %}" class="text-warning text-decoration-none fw-semibold">
+                                                {{ food.name }} <i class="bi bi-box-arrow-up-right small"></i>
+                                            </a>
+                                        {% else %}
+                                            {{ food.name }}
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end">{{ food.qty_str }}</td>
+                                </tr>
                                 {% endfor %}
                             </tbody>
                         </table>

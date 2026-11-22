@@ -1,0 +1,156 @@
+{% extends "recipes/base.html" %}
+{% block title %}Comparar recetas — Recetas · egalvez.es{% endblock %}
+
+{% block content %}
+<header class="mb-4">
+  <h1 class="rec-hero-title mb-2">Comparador de recetas</h1>
+  <p class="text-muted mb-0">
+    Selecciona entre 2 y 4 recetas para comparar su perfil nutricional por ración, sodio/DASH, carga glucémica y alérgenos.
+  </p>
+</header>
+
+<section class="rec-panel p-3 p-md-4 mb-4">
+  <form method="get" action="{% url 'recipe_compare' %}">
+    <div class="row g-2 align-items-end">
+      {% for slot in "1234" %}
+      <div class="col-6 col-md-3">
+        <label for="cmp-r-{{ forloop.counter }}" class="form-label small text-muted mb-1">Receta {{ forloop.counter }}</label>
+        <select id="cmp-r-{{ forloop.counter }}" name="r" class="form-select form-select-sm">
+          <option value="">— Seleccionar —</option>
+          {% for rec in available_recipes %}
+            <option value="{{ rec.id }}"
+              {% if forloop.parentloop.counter0 < selected_ids|length %}
+                {% if selected_ids|slice:forloop.parentloop.counter|last == rec.id %}selected{% endif %}
+              {% endif %}>
+              {{ rec.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="mt-3 d-flex justify-content-between align-items-center">
+      <a href="{% url 'recipe_compare' %}" class="small text-muted text-decoration-none">Limpiar</a>
+      <button type="submit" class="btn btn-sm btn-rec-primary">
+        <i class="bi bi-columns-gap me-1"></i>Comparar seleccionadas
+      </button>
+    </div>
+  </form>
+</section>
+
+{% if compared|length >= 2 %}
+<section class="rec-panel overflow-hidden" aria-label="Tabla comparativa de recetas">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th class="ps-3" style="min-width: 180px;">Métrica (por ración)</th>
+          {% for c in compared %}
+          <th class="text-center" style="min-width: 170px;">
+            <a href="{% url 'recipe_detail' c.recipe.pk %}" class="rec-card-title d-block mb-1">{{ c.recipe.name }}</a>
+            <span class="small text-muted fw-normal">{{ c.recipe.servings }} rac.{% if c.recipe.total_time_min %} · {{ c.recipe.total_time_min }} min{% endif %}</span>
+          </th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody class="small">
+        <tr>
+          <td class="ps-3 fw-semibold">Energía (kcal)</td>
+          {% for c in compared %}
+          <td class="text-center {% if c.summary.per_serving.energy_kcal == best.min_kcal %}compare-best{% endif %}">
+            {{ c.summary.per_serving.energy_kcal|floatformat:0 }} kcal
+            <span class="d-block text-muted" style="font-size: 0.75rem;">{{ c.summary.daily_reference.by_field.energy_kcal }}% IR</span>
+          </td>
+          {% endfor %}
+        </tr>
+        <tr>
+          <td class="ps-3 fw-semibold">Proteínas (g)</td>
+          {% for c in compared %}
+          <td class="text-center {% if c.summary.per_serving.proteins_g == best.max_protein %}compare-best{% endif %}">
+            {{ c.summary.per_serving.proteins_g|floatformat:1 }} g
+            <span class="d-block text-muted" style="font-size: 0.75rem;">{{ c.summary.daily_reference.by_field.proteins_g }}% IR</span>
+          </td>
+          {% endfor %}
+        </tr>
+        <tr>
+          <td class="ps-3 fw-semibold">Hidratos de carbono (g)</td>
+          {% for c in compared %}
+          <td class="text-center">{{ c.summary.per_serving.carbohydrates_g|floatformat:1 }} g</td>
+          {% endfor %}
+        </tr>
+        <tr>
+          <td class="ps-3 fw-semibold">Grasas totales (g)</td>
+          {% for c in compared %}
+          <td class="text-center">{{ c.summary.per_serving.lipids_g|floatformat:1 }} g</td>
+          {% endfor %}
+        </tr>
+        <tr>
+          <td class="ps-3 fw-semibold">Fibra (g)</td>
+          {% for c in compared %}
+          <td class="text-center {% if c.summary.per_serving.fiber_g == best.max_fiber %}compare-best{% endif %}">
+            {{ c.summary.per_serving.fiber_g|floatformat:1 }} g
+          </td>
+          {% endfor %}
+        </tr>
+        <tr>
+          <td class="ps-3 fw-semibold">Sodio / DASH</td>
+          {% for c in compared %}
+          <td class="text-center {% if c.summary.per_serving.sodium_mg == best.min_sodium %}compare-best{% endif %}">
+            {{ c.summary.per_serving.sodium_mg|floatformat:0 }} mg
+            <div class="mt-1">
+              {% if c.summary.is_dash_friendly %}
+                <span class="badge badge-dash">DASH</span>
+              {% else %}
+                <span class="badge badge-allergen">Alto Na</span>
+              {% endif %}
+            </div>
+          </td>
+          {% endfor %}
+        </tr>
+        <tr>
+          <td class="ps-3 fw-semibold">Potasio / Ratio Na:K</td>
+          {% for c in compared %}
+          <td class="text-center">
+            {{ c.summary.per_serving.potassium_mg|floatformat:0 }} mg
+            {% if c.summary.sodium_potassium_ratio is not None %}
+              <span class="d-block text-muted" style="font-size: 0.75rem;">Na/K: {{ c.summary.sodium_potassium_ratio }}</span>
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        <tr>
+          <td class="ps-3 fw-semibold">Carga glucémica</td>
+          {% for c in compared %}
+          <td class="text-center {% if c.summary.glycemic_load_per_serving == best.min_cg %}compare-best{% endif %}">
+            {{ c.summary.glycemic_load_per_serving|floatformat:1 }}
+          </td>
+          {% endfor %}
+        </tr>
+        <tr>
+          <td class="ps-3 fw-semibold">Alérgenos (UE)</td>
+          {% for c in compared %}
+          <td class="text-center">
+            {% if c.summary.allergens %}
+              {% for al in c.summary.allergens %}
+                <span class="badge badge-allergen mb-1">{{ al.name }}</span>
+              {% endfor %}
+            {% else %}
+              <span class="text-muted">Ninguno</span>
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% elif compared|length == 1 %}
+<div class="rec-panel p-4 text-center text-muted">
+  Has seleccionado <strong>{{ compared.0.recipe.name }}</strong>. Elige al menos una receta más arriba para compararlas.
+</div>
+{% else %}
+<div class="rec-panel p-4 text-center text-muted">
+  Elige al menos 2 recetas en los selectores de arriba para ver la comparativa nutricional.
+</div>
+{% endif %}
+{% endblock content %}

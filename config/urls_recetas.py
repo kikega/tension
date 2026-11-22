@@ -33,6 +33,11 @@ urlpatterns = [
         TemplateView.as_view(template_name="recetas/robots.txt", content_type="text/plain"),
         name="recetas_robots",
     ),
+    path(
+        "manifest.webmanifest",
+        TemplateView.as_view(template_name="recetas/manifest.webmanifest", content_type="application/manifest+json"),
+        name="recetas_manifest",
+    ),
 ]
 
 # En desarrollo Django sirve los ficheros subidos; en producción lo hace Nginx.

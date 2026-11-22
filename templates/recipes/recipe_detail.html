@@ -1,208 +1,593 @@
 {% extends "recipes/base.html" %}
 {% load site_urls %}
-{% block title %}{{ recipe.name }} — Detalle de Receta{% endblock %}
+{% block title %}{{ recipe.name }} — Recetas · egalvez.es{% endblock %}
 
 {% block content %}
-<div class="row mb-4 align-items-center">
-    <div class="col">
-        <div class="d-flex align-items-center gap-2">
-            <h1 class="h3 mb-0 text-white">{{ recipe.name }}</h1>
-            <span class="badge bg-secondary">{{ recipe.servings }} ración/es</span>
-        </div>
-        {% if recipe.description %}
-            <p class="text-muted mb-0 small">{{ recipe.description }}</p>
-        {% endif %}
-    </div>
-    <div class="col-auto d-flex flex-wrap gap-2">
-        {% if recipe.youtube_embed_url %}
-            <button type="button"
-                    class="btn btn-danger"
-                    data-bs-toggle="modal"
-                    data-bs-target="#recipeVideoModal"
-                    data-video-src="{{ recipe.youtube_embed_url }}">
-                <i class="bi bi-play-circle me-1"></i> Ver vídeo
-            </button>
-        {% endif %}
-        {% if recipe.user == request.user or user.is_staff %}
-            <a href="{% url 'recipe_edit' recipe.pk %}" class="btn btn-outline-warning">
-                <i class="bi bi-pencil me-1"></i> Editar
-            </a>
-            <a href="{% url 'recipe_delete' recipe.pk %}" class="btn btn-outline-danger">
-                <i class="bi bi-trash me-1"></i> Eliminar
-            </a>
-        {% endif %}
-        <a href="{% url 'recipe_list' %}" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left me-1"></i> Volver
-        </a>
-    </div>
-</div>
+<nav aria-label="Ruta de navegación" class="mb-3">
+  <ol class="breadcrumb small mb-0">
+    <li class="breadcrumb-item"><a href="{% url 'recipe_list' %}" class="text-decoration-none text-muted">Recetas</a></li>
+    {% with first_cat=recipe.categories.first %}
+      {% if first_cat %}
+        <li class="breadcrumb-item">
+          <a href="{% url 'recipe_list' %}?category={{ first_cat.slug }}" class="text-decoration-none text-muted">{{ first_cat.name }}</a>
+        </li>
+      {% endif %}
+    {% endwith %}
+    <li class="breadcrumb-item active" aria-current="page">{{ recipe.name }}</li>
+  </ol>
+</nav>
 
+<!-- Cabecera editorial -->
+<header class="mb-4">
+  <div class="row align-items-start g-3">
+    <div class="col-lg-8">
+      <div class="d-flex flex-wrap gap-1 mb-2">
+        {% if recipe.status != 'published' %}
+          <span class="badge text-bg-dark">{{ recipe.get_status_display }}</span>
+        {% endif %}
+        {% if nutrition_summary.is_dash_friendly and nutrition_summary.per_serving.energy_kcal > 0 %}
+          <span class="badge badge-dash"><i class="bi bi-heart-pulse me-1"></i>Apta DASH</span>
+        {% endif %}
+        {% for cat in recipe.categories.all %}
+          <a href="{% url 'recipe_list' %}?category={{ cat.slug }}" class="badge badge-soft text-decoration-none">{{ cat.name }}</a>
+        {% endfor %}
+        {% for tag in recipe.tags.all %}
+          <a href="{% url 'recipe_list' %}?tag={{ tag.slug }}" class="badge badge-soft text-decoration-none">#{{ tag.name }}</a>
+        {% endfor %}
+      </div>
+      <h1 class="rec-detail-title mb-2">{{ recipe.name }}</h1>
+      {% if recipe.description %}
+        <p class="lead fs-6 text-muted mb-0">{{ recipe.description }}</p>
+      {% endif %}
+    </div>
+
+    <div class="col-lg-4 d-flex flex-wrap gap-2 justify-content-lg-end no-print">
+      <a id="log-in-diary-btn"
+         href="{% tension_url 'food_log_add' %}?recipe={{ recipe.pk }}&servings={{ recipe.servings }}"
+         data-base-href="{% tension_url 'food_log_add' %}?recipe={{ recipe.pk }}"
+         class="btn btn-rec-primary"
+         title="Registrar esta receta en tu diario de Salud App">
+        <i class="bi bi-journal-check me-1"></i>Registrar en mi diario
+      </a>
+      <a href="{% url 'recipe_cook_mode' recipe.pk %}" class="btn btn-dark" title="Pantalla paso a paso siempre encendida">
+        <i class="bi bi-fire me-1"></i>Modo cocina
+      </a>
+      <form method="post" action="{% url 'recipe_favorite' recipe.pk %}" class="d-inline">
+        {% csrf_token %}
+        <button type="submit" class="btn {% if is_favorite %}btn-danger{% else %}btn-rec-outline{% endif %}"
+                title="{% if is_favorite %}Quitar de favoritas{% else %}Guardar en favoritas{% endif %}">
+          <i class="bi {% if is_favorite %}bi-heart-fill{% else %}bi-heart{% endif %}"></i>
+          <span class="visually-hidden">Favorita</span>
+        </button>
+      </form>
+      <button type="button" class="btn btn-rec-outline" onclick="window.print()" title="Imprimir o guardar como PDF">
+        <i class="bi bi-printer"></i><span class="visually-hidden">Imprimir</span>
+      </button>
+      {% if recipe.youtube_embed_url %}
+        <button type="button"
+                class="btn btn-danger"
+                data-bs-toggle="modal"
+                data-bs-target="#recipeVideoModal"
+                data-video-src="{{ recipe.youtube_embed_url }}">
+          <i class="bi bi-play-circle-fill me-1"></i>Ver vídeo
+        </button>
+      {% endif %}
+      <a href="{% url 'recipe_compare' %}?r={{ recipe.pk }}" class="btn btn-rec-outline" title="Comparar esta receta con otras">
+        <i class="bi bi-columns-gap me-1"></i>Comparar
+      </a>
+      <form method="post" action="{% url 'recipe_duplicate' recipe.pk %}" class="d-inline">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-rec-outline" title="Crear una copia editable como borrador">
+          <i class="bi bi-copy me-1"></i>Duplicar
+        </button>
+      </form>
+      {% if recipe.user == request.user or user.is_staff %}
+        <a href="{% url 'recipe_edit' recipe.pk %}" class="btn btn-rec-outline">
+          <i class="bi bi-pencil me-1"></i>Editar
+        </a>
+        <a href="{% url 'recipe_delete' recipe.pk %}" class="btn btn-outline-danger">
+          <i class="bi bi-trash"></i><span class="visually-hidden">Eliminar</span>
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Barra de metadatos -->
+  <div class="rec-panel p-3 mt-3">
+    <div class="row g-3 text-center text-sm-start align-items-center">
+      {% if recipe.total_time_min %}
+      <div class="col-6 col-sm-auto">
+        <span class="small text-muted d-block">Tiempo total</span>
+        <strong class="small"><i class="bi bi-clock me-1" style="color: var(--rec-accent);"></i>{{ recipe.total_time_min }} min</strong>
+        {% if recipe.prep_time_min or recipe.cook_time_min %}
+          <span class="small text-muted">
+            ({% if recipe.prep_time_min %}prep {{ recipe.prep_time_min }}'{% endif %}{% if recipe.prep_time_min and recipe.cook_time_min %} · {% endif %}{% if recipe.cook_time_min %}cocción {{ recipe.cook_time_min }}'{% endif %}{% if recipe.rest_time_min %} · reposo {{ recipe.rest_time_min }}'{% endif %})
+          </span>
+        {% endif %}
+      </div>
+      {% endif %}
+      <div class="col-6 col-sm-auto">
+        <span class="small text-muted d-block">Dificultad</span>
+        <strong class="small"><i class="bi bi-speedometer2 me-1" style="color: var(--rec-accent);"></i>{{ recipe.get_difficulty_display }}</strong>
+      </div>
+      {% if recipe.cost_level %}
+      <div class="col-6 col-sm-auto">
+        <span class="small text-muted d-block">Coste</span>
+        <strong class="small"><i class="bi bi-cash-coin me-1" style="color: var(--rec-accent);"></i>{{ recipe.get_cost_level_display }}</strong>
+      </div>
+      {% endif %}
+      <div class="col-6 col-sm-auto">
+        <span class="small text-muted d-block">Raciones</span>
+        <strong class="small"><i class="bi bi-people me-1" style="color: var(--rec-accent);"></i>{{ recipe.servings }}</strong>
+      </div>
+      <div class="col-6 col-sm-auto">
+        <span class="small text-muted d-block">Calorías / ración</span>
+        <strong class="small">{{ nutrition_per_serving.energy_kcal|floatformat:0 }} kcal</strong>
+      </div>
+      {% if recipe.utensils.all %}
+      <div class="col-12 col-sm ms-sm-auto text-sm-end">
+        <span class="small text-muted d-block">Utensilios</span>
+        <span class="small">
+          {% for u in recipe.utensils.all %}{{ u.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+        </span>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</header>
+
+<!-- Galería fotográfica (LCP hero con fetchpriority=high) -->
 {% with gallery=recipe.gallery_media %}
 {% if gallery %}
-<div class="row mb-4">
-    <div class="col-12">
-        {% with cover=gallery.0 %}
-        <div class="card shadow-sm overflow-hidden">
-            <img id="recipe-main-photo"
-                 src="{{ cover.image_medium.url|default:cover.image.url }}"
-                 srcset="{{ cover.srcset }}"
-                 sizes="(max-width: 767px) 100vw, 900px"
-                 {% if cover.width and cover.height %}width="{{ cover.width }}" height="{{ cover.height }}"{% endif %}
-                 alt="{{ cover.effective_alt }}"
-                 class="w-100 object-fit-cover"
-                 style="max-height: 420px;">
-            {% if cover.caption or cover.credits %}
-            <div class="card-footer d-flex justify-content-between small text-muted">
-                <span id="recipe-main-caption">{{ cover.caption }}</span>
-                {% if cover.credits %}<span>Foto: {{ cover.credits }}</span>{% endif %}
-            </div>
-            {% endif %}
-        </div>
-        {% endwith %}
-        {% if gallery|length > 1 %}
-        <div class="d-flex gap-2 mt-2 overflow-auto pb-1">
-            {% for photo in gallery %}
-            <button type="button"
-                    class="btn p-0 border border-secondary rounded overflow-hidden flex-shrink-0 gallery-thumb-btn"
-                    data-full-src="{{ photo.image_medium.url|default:photo.image.url }}"
-                    data-full-srcset="{{ photo.srcset }}"
-                    data-full-alt="{{ photo.effective_alt }}"
-                    data-full-caption="{{ photo.caption }}">
-                <img src="{{ photo.image_thumb.url|default:photo.image.url }}"
-                     alt="{{ photo.effective_alt }}"
-                     loading="lazy"
-                     style="width: 96px; height: 72px; object-fit: cover;">
-            </button>
-            {% endfor %}
-        </div>
-        {% endif %}
+<section class="mb-4" aria-label="Fotos de la receta">
+  {% with cover=gallery.0 %}
+  <div class="rec-panel overflow-hidden">
+    <img id="recipe-main-photo"
+         src="{{ cover.image_medium.url|default:cover.image.url }}"
+         srcset="{{ cover.srcset }}"
+         sizes="(max-width: 767px) 100vw, 1140px"
+         {% if cover.width and cover.height %}width="{{ cover.width }}" height="{{ cover.height }}"{% endif %}
+         alt="{{ cover.effective_alt }}"
+         fetchpriority="high"
+         class="rec-detail-hero">
+    {% if cover.caption or cover.credits %}
+    <div class="px-3 py-2 border-top d-flex justify-content-between small text-muted bg-white">
+      <span id="recipe-main-caption">{{ cover.caption }}</span>
+      {% if cover.credits %}<span>Foto: {{ cover.credits }}</span>{% endif %}
     </div>
-</div>
+    {% endif %}
+  </div>
+  {% endwith %}
+
+  {% if gallery|length > 1 %}
+  <div class="d-flex gap-2 mt-2 overflow-auto pb-1" role="list" aria-label="Miniaturas de la galería">
+    {% for photo in gallery %}
+    <button type="button"
+            class="rec-thumb-btn gallery-thumb-btn {% if forloop.first %}active{% endif %}"
+            data-full-src="{{ photo.image_medium.url|default:photo.image.url }}"
+            data-full-srcset="{{ photo.srcset }}"
+            data-full-alt="{{ photo.effective_alt }}"
+            data-full-caption="{{ photo.caption }}"
+            aria-label="Ver foto {{ forloop.counter }}">
+      <img src="{{ photo.image_thumb.url|default:photo.image.url }}"
+           alt="{{ photo.effective_alt }}"
+           fetchpriority="low"
+           loading="lazy">
+    </button>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
 {% endif %}
 {% endwith %}
 
-<div class="row">
-    <div class="col-md-5">
-        <div class="card shadow-sm mb-4">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-list-check text-warning me-2"></i>Ingredientes</span>
-                <span class="badge bg-secondary">{{ recipe.calculate_total_weight|floatformat:0 }} g total</span>
-            </div>
-            <ul class="list-group list-group-flush">
-                {% for ing in recipe.ingredients.all %}
-                    <li class="list-group-item d-flex justify-content-between align-items-center">
-                        <a href="{% tension_url 'food_detail' ing.food.pk %}" class="text-decoration-none fw-semibold">
-                            <i class="bi bi-arrow-right-short text-warning me-1"></i>{{ ing.food.name }}
-                        </a>
-                        <span class="badge bg-dark border border-secondary">{{ ing.quantity_g|floatformat:0 }} g</span>
-                    </li>
-                {% empty %}
-                    <li class="list-group-item text-muted text-center py-3">Sin ingredientes registrados.</li>
-                {% endfor %}
-            </ul>
+<!-- Cuerpo principal: Ingredientes + Pasos | Panel Nutricional + Alérgenos -->
+<div class="row g-4">
+  <!-- Columna izquierda: Ingredientes + Elaboración -->
+  <div class="col-lg-7">
+    <!-- Ingredientes con escalador de raciones -->
+    <section class="rec-panel p-3 p-md-4 mb-4" aria-labelledby="ingredients-heading">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 mb-3 border-bottom">
+        <div>
+          <h2 id="ingredients-heading" class="h4 font-serif fw-bold mb-0">Ingredientes</h2>
+          <span class="small text-muted">
+            Peso total: <strong id="scaled-total-weight" data-base-weight="{{ nutrition_summary.total_weight_g }}">{{ nutrition_summary.total_weight_g|floatformat:0 }}</strong> g
+          </span>
         </div>
-        
-        {% if recipe.instructions %}
-            <div class="card shadow-sm mb-4">
-                <div class="card-header">
-                    <i class="bi bi-card-text text-warning me-2"></i>Instrucciones de Preparación
+
+        <div class="d-flex align-items-center gap-2" aria-label="Ajustar raciones">
+          <span class="small text-muted">Raciones:</span>
+          <div class="input-group input-group-sm" style="width: 112px;">
+            <button type="button" class="btn btn-rec-outline" id="servings-dec" aria-label="Reducir raciones">−</button>
+            <input type="number" id="servings-input" class="form-control text-center fw-bold"
+                   value="{{ recipe.servings }}" min="1" max="50" data-base-servings="{{ recipe.servings }}"
+                   aria-label="Número de raciones">
+            <button type="button" class="btn btn-rec-outline" id="servings-inc" aria-label="Aumentar raciones">+</button>
+          </div>
+        </div>
+      </div>
+
+      {% if ungrouped_ingredients or grouped_ingredients %}
+        {% if ungrouped_ingredients %}
+          <ul class="list-unstyled mb-3">
+            {% for ing in ungrouped_ingredients %}
+              <li class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                <div class="form-check mb-0">
+                  <input class="form-check-input ing-check-input" type="checkbox" id="ing-{{ ing.id }}">
+                  <label class="form-check-label ing-label" for="ing-{{ ing.id }}">
+                    <a href="{% url 'recetas_food_detail' ing.food.pk %}" class="text-decoration-none text-dark fw-semibold">
+                      {{ ing.food.name }}
+                    </a>
+                    {% if ing.notes %}<span class="text-muted small">({{ ing.notes }})</span>{% endif %}
+                  </label>
                 </div>
-                <div class="card-body">
-                    <p class="mb-0 text-light">{{ recipe.instructions|linebreaksbr }}</p>
-                </div>
-            </div>
+                <span class="badge badge-soft ms-2 ing-qty"
+                      data-base-grams="{{ ing.quantity_g }}"
+                      {% if ing.household_measure and ing.household_quantity %}
+                        data-base-hh-qty="{{ ing.household_quantity }}"
+                        data-hh-name="{{ ing.household_measure.name }}"
+                      {% endif %}>
+                  {{ ing.display_quantity }}
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
         {% endif %}
-    </div>
-    
-    <div class="col-md-7">
-        <div class="card shadow-sm mb-4">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-calculator text-warning me-2"></i>Composición Nutricional</span>
-                <span class="badge bg-warning text-dark">{{ nutrition.energy_kcal|floatformat:0 }} kcal total</span>
-            </div>
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-dark table-hover mb-0">
-                        <thead>
-                            <tr>
-                                <th class="ps-3">Nutriente</th>
-                                <th class="text-end">Total Receta</th>
-                                <th class="text-end pe-3">Por ración</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td class="ps-3 fw-bold text-light">Energía</td>
-                                <td class="text-end fw-bold text-warning">{{ nutrition.energy_kcal|floatformat:1 }} kcal</td>
-                                <td class="text-end pe-3 text-warning">{{ nutrition_per_serving.energy_kcal|floatformat:1 }} kcal</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 fw-semibold">Proteínas</td>
-                                <td class="text-end text-info">{{ nutrition.proteins_g|floatformat:2 }} g</td>
-                                <td class="text-end pe-3 text-info">{{ nutrition_per_serving.proteins_g|floatformat:2 }} g</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 fw-semibold">Grasas / Lípidos</td>
-                                <td class="text-end text-danger">{{ nutrition.lipids_g|floatformat:2 }} g</td>
-                                <td class="text-end pe-3 text-danger">{{ nutrition_per_serving.lipids_g|floatformat:2 }} g</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 fw-semibold">Carbohidratos</td>
-                                <td class="text-end text-success">{{ nutrition.carbohydrates_g|floatformat:2 }} g</td>
-                                <td class="text-end pe-3 text-success">{{ nutrition_per_serving.carbohydrates_g|floatformat:2 }} g</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 fw-semibold">Fibra dietética</td>
-                                <td class="text-end">{{ nutrition.fiber_g|floatformat:2 }} g</td>
-                                <td class="text-end pe-3">{{ nutrition_per_serving.fiber_g|floatformat:2 }} g</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Calcio</td>
-                                <td class="text-end">{{ nutrition.calcium_mg|floatformat:1 }} mg</td>
-                                <td class="text-end pe-3">{{ nutrition_per_serving.calcium_mg|floatformat:1 }} mg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Hierro</td>
-                                <td class="text-end">{{ nutrition.iron_mg|floatformat:2 }} mg</td>
-                                <td class="text-end pe-3">{{ nutrition_per_serving.iron_mg|floatformat:2 }} mg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Vitamina C</td>
-                                <td class="text-end">{{ nutrition.vitamin_c_mg|floatformat:1 }} mg</td>
-                                <td class="text-end pe-3">{{ nutrition_per_serving.vitamin_c_mg|floatformat:1 }} mg</td>
-                            </tr>
-                        </tbody>
-                    </table>
+
+        {% for grp in grouped_ingredients %}
+          <h3 class="h6 text-uppercase text-muted fw-bold mt-3 mb-2">{{ grp.group.name }}</h3>
+          <ul class="list-unstyled mb-3">
+            {% for ing in grp.items %}
+              <li class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                <div class="form-check mb-0">
+                  <input class="form-check-input ing-check-input" type="checkbox" id="ing-{{ ing.id }}">
+                  <label class="form-check-label ing-label" for="ing-{{ ing.id }}">
+                    <a href="{% url 'recetas_food_detail' ing.food.pk %}" class="text-decoration-none text-dark fw-semibold">
+                      {{ ing.food.name }}
+                    </a>
+                    {% if ing.notes %}<span class="text-muted small">({{ ing.notes }})</span>{% endif %}
+                  </label>
                 </div>
+                <span class="badge badge-soft ms-2 ing-qty"
+                      data-base-grams="{{ ing.quantity_g }}"
+                      {% if ing.household_measure and ing.household_quantity %}
+                        data-base-hh-qty="{{ ing.household_quantity }}"
+                        data-hh-name="{{ ing.household_measure.name }}"
+                      {% endif %}>
+                  {{ ing.display_quantity }}
+                </span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% endfor %}
+      {% else %}
+        <p class="text-muted mb-0">Esta receta todavía no tiene ingredientes registrados.</p>
+      {% endif %}
+    </section>
+
+    <!-- Pasos de elaboración (estructurados con temporizador, o texto libre heredado) -->
+    <section class="rec-panel p-3 p-md-4 mb-4" aria-labelledby="steps-heading">
+      <h2 id="steps-heading" class="h4 font-serif fw-bold pb-3 mb-3 border-bottom">Elaboración</h2>
+
+      {% if recipe.steps.all %}
+        <ol class="list-unstyled d-flex flex-column gap-4 mb-0">
+          {% for step in recipe.steps.all %}
+          <li class="d-flex gap-3">
+            <span class="step-number" aria-hidden="true">{{ forloop.counter }}</span>
+            <div class="flex-grow-1">
+              <p class="mb-2">{{ step.instruction|linebreaksbr }}</p>
+
+              {% if step.tip %}
+                <div class="step-tip mb-2">
+                  <i class="bi bi-lightbulb me-1"></i><strong>Consejo:</strong> {{ step.tip }}
+                </div>
+              {% endif %}
+
+              {% if step.timer_seconds %}
+                <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill border bg-light mb-2 step-timer"
+                     data-seconds="{{ step.timer_seconds }}">
+                  <i class="bi bi-stopwatch" style="color: var(--rec-accent);"></i>
+                  <span class="fw-bold font-monospace timer-display"></span>
+                  <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none timer-toggle" style="color: var(--rec-accent);">
+                    Iniciar
+                  </button>
+                  <button type="button" class="btn btn-sm btn-link p-0 text-muted text-decoration-none timer-reset">
+                    Reiniciar
+                  </button>
+                </div>
+              {% endif %}
+
+              {% if step.image %}
+                <div class="mt-2">
+                  <img src="{{ step.image.url }}"
+                       alt="{{ step.image_alt|default:'Paso de elaboración' }}"
+                       loading="lazy"
+                       class="step-photo">
+                </div>
+              {% endif %}
             </div>
+          </li>
+          {% endfor %}
+        </ol>
+      {% elif recipe.instructions %}
+        <div class="lh-lg">{{ recipe.instructions|linebreaks }}</div>
+      {% else %}
+        <p class="text-muted mb-0">No se han añadido instrucciones de preparación todavía.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <!-- Columna derecha: Nutrición + Alérgenos -->
+  <aside class="col-lg-5" aria-label="Información nutricional y alérgenos">
+    <!-- Panel nutricional -->
+    <section class="rec-panel p-3 p-md-4 mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h5 font-serif fw-bold mb-0">Información nutricional</h2>
+        <div class="btn-group btn-group-sm" role="tablist" aria-label="Base de cálculo nutricional">
+          <button type="button" class="btn btn-rec-outline active nut-tab-btn" data-nut-mode="serving">Por ración</button>
+          <button type="button" class="btn btn-rec-outline nut-tab-btn" data-nut-mode="100g">Por 100 g</button>
+          <button type="button" class="btn btn-rec-outline nut-tab-btn" data-nut-mode="total">Total</button>
         </div>
-    </div>
+      </div>
+
+      {% if recipe.cooked_weight_g %}
+        <p class="small text-muted mb-3">
+          <i class="bi bi-info-circle me-1"></i>Valores por 100 g calculados sobre el peso final cocinado ({{ recipe.cooked_weight_g|floatformat:0 }} g).
+        </p>
+      {% endif %}
+
+      <!-- Vistas por modo: por ración / por 100 g / total -->
+      {% for mode_key, nut_data in nut_modes %}
+      {% endfor %}
+
+      <div class="nut-panel" data-nut-panel="serving">
+        <div class="row g-2 mb-3">
+          <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ nutrition_per_serving.energy_kcal|floatformat:0 }}</div><div class="macro-label">kcal</div></div></div>
+          <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ nutrition_per_serving.proteins_g|floatformat:1 }}g</div><div class="macro-label">Proteína</div></div></div>
+          <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ nutrition_per_serving.carbohydrates_g|floatformat:1 }}g</div><div class="macro-label">Hidratos</div></div></div>
+          <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ nutrition_per_serving.lipids_g|floatformat:1 }}g</div><div class="macro-label">Grasas</div></div></div>
+        </div>
+      </div>
+
+      <div class="nut-panel d-none" data-nut-panel="100g">
+        <div class="row g-2 mb-3">
+          <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ nutrition_per_100g.energy_kcal|floatformat:0 }}</div><div class="macro-label">kcal</div></div></div>
+          <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ nutrition_per_100g.proteins_g|floatformat:1 }}g</div><div class="macro-label">Proteína</div></div></div>
+          <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ nutrition_per_100g.carbohydrates_g|floatformat:1 }}g</div><div class="macro-label">Hidratos</div></div></div>
+          <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ nutrition_per_100g.lipids_g|floatformat:1 }}g</div><div class="macro-label">Grasas</div></div></div>
+        </div>
+      </div>
+
+      <div class="nut-panel d-none" data-nut-panel="total">
+        <div class="row g-2 mb-3">
+          <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ nutrition.energy_kcal|floatformat:0 }}</div><div class="macro-label">kcal</div></div></div>
+          <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ nutrition.proteins_g|floatformat:1 }}g</div><div class="macro-label">Proteína</div></div></div>
+          <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ nutrition.carbohydrates_g|floatformat:1 }}g</div><div class="macro-label">Hidratos</div></div></div>
+          <div class="col-6 col-sm-3"><div class="macro-box"><div class="macro-value">{{ nutrition.lipids_g|floatformat:1 }}g</div><div class="macro-label">Grasas</div></div></div>
+        </div>
+      </div>
+
+      <!-- Indicadores de salud (Hipertensión DASH y Carga Glucémica) -->
+      <div class="border-top pt-3 mb-3 d-flex flex-column gap-2 small">
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="text-muted">Sodio por ración</span>
+          <span class="fw-semibold">
+            {{ nutrition_per_serving.sodium_mg|floatformat:0 }} mg
+            {% if nutrition_summary.is_dash_friendly %}
+              <span class="badge badge-dash ms-1">DASH</span>
+            {% else %}
+              <span class="badge badge-allergen ms-1">Alto en sodio</span>
+            {% endif %}
+          </span>
+        </div>
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="text-muted">Potasio por ración</span>
+          <span class="fw-semibold">
+            {{ nutrition_per_serving.potassium_mg|floatformat:0 }} mg
+            {% if nutrition_summary.sodium_potassium_ratio is not None %}
+              <span class="text-muted">(Na/K: {{ nutrition_summary.sodium_potassium_ratio }})</span>
+            {% endif %}
+          </span>
+        </div>
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="text-muted">Fibra por ración</span>
+          <span class="fw-semibold">{{ nutrition_per_serving.fiber_g|floatformat:1 }} g</span>
+        </div>
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="text-muted">Carga glucémica / ración</span>
+          <span class="fw-semibold">
+            {{ nutrition_summary.glycemic_load_per_serving|floatformat:1 }}
+            {% if glycemic_load.has_missing_ig %}
+              <span class="text-muted" title="Algún ingrediente no tiene índice glucémico registrado">(parcial)</span>
+            {% endif %}
+          </span>
+        </div>
+      </div>
+
+      <!-- Semáforo nutricional -->
+      <div class="border-top pt-3 mb-3">
+        <h3 class="small text-uppercase text-muted fw-bold mb-2">Semáforo nutricional</h3>
+        <div class="d-flex flex-column gap-2 small">
+          {% for tl in nutrition_summary.traffic_lights %}
+          <div class="d-flex justify-content-between align-items-center gap-2">
+            <div>
+              <span class="fw-semibold">{{ tl.label }}</span>
+              <span class="text-muted d-block" style="font-size: 0.78rem;">{{ tl.value }}</span>
+            </div>
+            <span class="traffic-pill traffic-{{ tl.level }}">
+              <i class="bi {% if tl.level == 'green' %}bi-check-circle-fill{% elif tl.level == 'amber' %}bi-dash-circle-fill{% else %}bi-exclamation-circle-fill{% endif %}"></i>
+              {{ tl.level_label }}
+            </span>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- % Ingesta de Referencia diaria (% IR) -->
+      <div class="border-top pt-3 mb-3">
+        <div class="d-flex justify-content-between align-items-baseline mb-2">
+          <h3 class="small text-uppercase text-muted fw-bold mb-0">% Ingesta diaria / ración</h3>
+          <span class="text-muted" style="font-size: 0.74rem;">{{ nutrition_summary.daily_reference.reference_label }}</span>
+        </div>
+        <div class="d-flex flex-column gap-2 small">
+          {% for item in nutrition_summary.daily_reference.items|slice:":6" %}
+          <div>
+            <div class="d-flex justify-content-between mb-1">
+              <span>{{ item.label }} <span class="text-muted">({{ item.amount }} {{ item.unit }})</span></span>
+              <strong>{{ item.pct }}%</strong>
+            </div>
+            <div class="ir-bar" role="progressbar" aria-valuenow="{{ item.pct }}" aria-valuemin="0" aria-valuemax="100"
+                 aria-label="{{ item.label }}: {{ item.pct }}% de la ingesta diaria">
+              <div class="ir-bar-fill {% if item.field == 'sodium_mg' and item.pct > 25 %}ir-sodium-high{% endif %}"
+                   style="width: {{ item.bar_pct|stringformat:'f' }}%;"></div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Detalle completo de micronutrientes -->
+      <details class="border-top pt-2">
+        <summary class="small fw-semibold" style="cursor: pointer; color: var(--rec-accent);">
+          Ver desglose completo de vitaminas y minerales
+        </summary>
+        <div class="table-responsive mt-2">
+          <table class="table table-sm small mb-0">
+            <thead>
+              <tr class="text-muted">
+                <th>Nutriente</th>
+                <th class="text-end">Por ración</th>
+                <th class="text-end">Por 100 g</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Colesterol</td><td class="text-end">{{ nutrition_per_serving.cholesterol_mg|floatformat:1 }} mg</td><td class="text-end">{{ nutrition_per_100g.cholesterol_mg|floatformat:1 }} mg</td></tr>
+              <tr><td>Calcio</td><td class="text-end">{{ nutrition_per_serving.calcium_mg|floatformat:1 }} mg</td><td class="text-end">{{ nutrition_per_100g.calcium_mg|floatformat:1 }} mg</td></tr>
+              <tr><td>Hierro</td><td class="text-end">{{ nutrition_per_serving.iron_mg|floatformat:2 }} mg</td><td class="text-end">{{ nutrition_per_100g.iron_mg|floatformat:2 }} mg</td></tr>
+              <tr><td>Magnesio</td><td class="text-end">{{ nutrition_per_serving.magnesium_mg|floatformat:1 }} mg</td><td class="text-end">{{ nutrition_per_100g.magnesium_mg|floatformat:1 }} mg</td></tr>
+              <tr><td>Zinc</td><td class="text-end">{{ nutrition_per_serving.zinc_mg|floatformat:2 }} mg</td><td class="text-end">{{ nutrition_per_100g.zinc_mg|floatformat:2 }} mg</td></tr>
+              <tr><td>Vitamina C</td><td class="text-end">{{ nutrition_per_serving.vitamin_c_mg|floatformat:1 }} mg</td><td class="text-end">{{ nutrition_per_100g.vitamin_c_mg|floatformat:1 }} mg</td></tr>
+              <tr><td>Vitamina A</td><td class="text-end">{{ nutrition_per_serving.vitamin_a_ug|floatformat:1 }} µg</td><td class="text-end">{{ nutrition_per_100g.vitamin_a_ug|floatformat:1 }} µg</td></tr>
+              <tr><td>Vitamina D</td><td class="text-end">{{ nutrition_per_serving.vitamin_d_ug|floatformat:2 }} µg</td><td class="text-end">{{ nutrition_per_100g.vitamin_d_ug|floatformat:2 }} µg</td></tr>
+              <tr><td>Vitamina B12</td><td class="text-end">{{ nutrition_per_serving.vitamin_b12_ug|floatformat:2 }} µg</td><td class="text-end">{{ nutrition_per_100g.vitamin_b12_ug|floatformat:2 }} µg</td></tr>
+              <tr><td>Folatos</td><td class="text-end">{{ nutrition_per_serving.folate_ug|floatformat:1 }} µg</td><td class="text-end">{{ nutrition_per_100g.folate_ug|floatformat:1 }} µg</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <!-- Alérgenos UE -->
+    <section class="rec-panel p-3 p-md-4 mb-4">
+      <h2 class="h6 font-serif fw-bold mb-2">Alérgenos detectados (UE)</h2>
+      {% if allergens %}
+        <div class="d-flex flex-wrap gap-2">
+          {% for al in allergens %}
+            <span class="badge badge-allergen py-2 px-3">
+              {% if al.icon %}<i class="bi {{ al.icon }} me-1"></i>{% endif %}{{ al.name }}
+            </span>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">
+          <i class="bi bi-check-circle me-1" style="color: var(--rec-leaf);"></i>Sin alérgenos declarados en sus ingredientes.
+        </p>
+      {% endif %}
+    </section>
+
+    <!-- Mi nota y valoración personal (privada) -->
+    <section class="rec-panel p-3 p-md-4 mb-4 no-print">
+      <h2 class="h6 font-serif fw-bold mb-2">
+        <i class="bi bi-sticky me-1" style="color: var(--rec-accent);"></i>Mi nota personal
+      </h2>
+      <form method="post" action="{% url 'recipe_note' recipe.pk %}">
+        {% csrf_token %}
+        <div class="mb-2">
+          <label for="user-rating" class="form-label small text-muted mb-1">Valoración</label>
+          <select id="user-rating" name="rating" class="form-select form-select-sm">
+            <option value="">Sin valorar</option>
+            {% for i in "12345" %}
+              <option value="{{ i }}" {% if user_note and user_note.rating|stringformat:'s' == i %}selected{% endif %}>
+                {{ i }} estrella{% if i != '1' %}s{% endif %}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-2">
+          <label for="user-note-text" class="form-label small text-muted mb-1">Anotaciones privadas (solo visibles para ti)</label>
+          <textarea id="user-note-text" name="note" rows="3" class="form-control form-control-sm"
+                    placeholder="ej. Con 2 min menos queda más jugoso, añadir más pimienta…">{{ user_note.note|default:'' }}</textarea>
+        </div>
+        <button type="submit" class="btn btn-sm btn-rec-outline w-100">Guardar nota</button>
+      </form>
+    </section>
+
+    <!-- Guardar en colecciones personales -->
+    <section class="rec-panel p-3 p-md-4 mb-4 no-print">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 font-serif fw-bold mb-0">
+          <i class="bi bi-folder2-open me-1" style="color: var(--rec-accent);"></i>Mis colecciones
+        </h2>
+        <a href="{% url 'recipe_collections' %}" class="small text-muted text-decoration-none">Gestionar</a>
+      </div>
+      {% if user_collections %}
+        <div class="d-flex flex-wrap gap-1 mb-2">
+          {% for col in user_collections %}
+          <form method="post" action="{% url 'recipe_collection_toggle' recipe.pk %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="collection_id" value="{{ col.id }}">
+            <button type="submit" class="btn btn-sm {% if col.id in recipe_collection_ids %}btn-rec-primary{% else %}btn-rec-outline{% endif %}">
+              <i class="bi {% if col.id in recipe_collection_ids %}bi-check-lg{% else %}bi-plus{% endif %} me-1"></i>{{ col.name }}
+            </button>
+          </form>
+          {% endfor %}
+        </div>
+      {% endif %}
+      <form method="post" action="{% url 'recipe_collection_toggle' recipe.pk %}" class="input-group input-group-sm">
+        {% csrf_token %}
+        <input type="text" name="new_collection_name" class="form-control" maxlength="120" placeholder="Nueva colección…">
+        <button type="submit" class="btn btn-rec-outline">Añadir</button>
+      </form>
+    </section>
+  </aside>
 </div>
+
+<!-- Recetas relacionadas -->
+{% if related_recipes %}
+<section class="mt-4 pt-4 border-top" aria-labelledby="related-heading">
+  <h2 id="related-heading" class="h4 font-serif fw-bold mb-3">Recetas relacionadas</h2>
+  <div class="row row-cols-1 row-cols-md-3 g-3">
+    {% for rel in related_recipes %}
+      {% include "recipes/_recipe_card.html" with recipe=rel is_lcp=False %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 {% endblock content %}
 
 {% block extra_modal %}
 {% if recipe.youtube_embed_url %}
 <div class="modal fade" id="recipeVideoModal" tabindex="-1" aria-labelledby="recipeVideoModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content bg-dark border-secondary">
-            <div class="modal-header border-secondary">
-                <h5 class="modal-title text-white" id="recipeVideoModalLabel">
-                    <i class="bi bi-youtube text-danger me-2"></i>{{ recipe.name }}
-                </h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-            </div>
-            <div class="modal-body p-0">
-                <div class="ratio ratio-16x9">
-                    <iframe id="recipeVideoIframe"
-                            src=""
-                            title="Vídeo de {{ recipe.name }}"
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                            allowfullscreen
-                            referrerpolicy="strict-origin-when-cross-origin"></iframe>
-                </div>
-            </div>
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title font-serif" id="recipeVideoModalLabel">
+          <i class="bi bi-youtube text-danger me-2"></i>{{ recipe.name }}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div class="ratio ratio-16x9 bg-dark">
+          <iframe id="recipeVideoIframe"
+                  src=""
+                  title="Vídeo de {{ recipe.name }}"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowfullscreen
+                  referrerpolicy="strict-origin-when-cross-origin"></iframe>
         </div>
+      </div>
     </div>
+  </div>
 </div>
 {% endif %}
 {% endblock extra_modal %}
@@ -210,34 +595,143 @@
 {% block extra_js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const videoModal = document.getElementById('recipeVideoModal');
-    const videoIframe = document.getElementById('recipeVideoIframe');
-    if (videoModal && videoIframe) {
-        videoModal.addEventListener('show.bs.modal', function(event) {
-            const trigger = event.relatedTarget;
-            if (trigger && trigger.dataset.videoSrc) {
-                videoIframe.src = trigger.dataset.videoSrc + '&autoplay=1';
-            }
-        });
-        videoModal.addEventListener('hidden.bs.modal', function() {
-            videoIframe.src = '';
-        });
+  // 1. Popup de vídeo de YouTube (carga bajo demanda y detiene al cerrar)
+  const videoModal = document.getElementById('recipeVideoModal');
+  const videoIframe = document.getElementById('recipeVideoIframe');
+  if (videoModal && videoIframe) {
+    videoModal.addEventListener('show.bs.modal', function(event) {
+      const trigger = event.relatedTarget;
+      if (trigger && trigger.dataset.videoSrc) {
+        videoIframe.src = trigger.dataset.videoSrc + '&autoplay=1';
+      }
+    });
+    videoModal.addEventListener('hidden.bs.modal', function() {
+      videoIframe.src = '';
+    });
+  }
+
+  // 2. Selector de galería
+  const mainPhoto = document.getElementById('recipe-main-photo');
+  const mainCaption = document.getElementById('recipe-main-caption');
+  const thumbs = document.querySelectorAll('.gallery-thumb-btn');
+  thumbs.forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      thumbs.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (mainPhoto) {
+        mainPhoto.src = btn.dataset.fullSrc;
+        mainPhoto.srcset = btn.dataset.fullSrcset || '';
+        mainPhoto.alt = btn.dataset.fullAlt || '';
+      }
+      if (mainCaption) {
+        mainCaption.textContent = btn.dataset.fullCaption || '';
+      }
+    });
+  });
+
+  // 3. Escalador dinámico de raciones
+  const servingsInput = document.getElementById('servings-input');
+  const decBtn = document.getElementById('servings-dec');
+  const incBtn = document.getElementById('servings-inc');
+  const totalWeightEl = document.getElementById('scaled-total-weight');
+  const ingQtyEls = document.querySelectorAll('.ing-qty');
+
+  function formatNum(n) {
+    const rounded = Math.round(n * 10) / 10;
+    return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1).replace(/\.0$/, '');
+  }
+
+  function updateServings() {
+    if (!servingsInput) return;
+    const base = Math.max(1, parseFloat(servingsInput.dataset.baseServings) || 1);
+    const current = Math.max(1, Math.min(50, parseInt(servingsInput.value, 10) || 1));
+    servingsInput.value = current;
+    const ratio = current / base;
+
+    if (totalWeightEl) {
+      const baseW = parseFloat(totalWeightEl.dataset.baseWeight) || 0;
+      totalWeightEl.textContent = Math.round(baseW * ratio);
+    }
+    const diaryBtn = document.getElementById('log-in-diary-btn');
+    if (diaryBtn && diaryBtn.dataset.baseHref) {
+      diaryBtn.href = `${diaryBtn.dataset.baseHref}&servings=${current}`;
+    }
+    ingQtyEls.forEach(function(el) {
+      const baseG = parseFloat(el.dataset.baseGrams) || 0;
+      const gramsText = formatNum(baseG * ratio) + ' g';
+      if (el.dataset.baseHhQty && el.dataset.hhName) {
+        const hhQty = formatNum(parseFloat(el.dataset.baseHhQty) * ratio);
+        el.textContent = `${hhQty} ${el.dataset.hhName} (${gramsText})`;
+      } else {
+        el.textContent = gramsText;
+      }
+    });
+  }
+
+  if (servingsInput) {
+    servingsInput.addEventListener('change', updateServings);
+    if (decBtn) decBtn.addEventListener('click', function() { servingsInput.value = Math.max(1, (parseInt(servingsInput.value, 10) || 1) - 1); updateServings(); });
+    if (incBtn) incBtn.addEventListener('click', function() { servingsInput.value = Math.min(50, (parseInt(servingsInput.value, 10) || 1) + 1); updateServings(); });
+  }
+
+  // 4. Pestañas de nutrición (Por ración / Por 100 g / Total)
+  const nutBtns = document.querySelectorAll('.nut-tab-btn');
+  const nutPanels = document.querySelectorAll('.nut-panel');
+  nutBtns.forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      const mode = btn.dataset.nutMode;
+      nutBtns.forEach(b => b.classList.toggle('active', b === btn));
+      nutPanels.forEach(p => p.classList.toggle('d-none', p.dataset.nutPanel !== mode));
+    });
+  });
+
+  // 5. Temporizadores interactivos por paso
+  function fmtTimer(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  document.querySelectorAll('.step-timer').forEach(function(box) {
+    const initial = parseInt(box.dataset.seconds, 10) || 0;
+    let remaining = initial;
+    let intervalId = null;
+    const display = box.querySelector('.timer-display');
+    const toggleBtn = box.querySelector('.timer-toggle');
+    const resetBtn = box.querySelector('.timer-reset');
+    display.textContent = fmtTimer(remaining);
+
+    function stop() {
+      if (intervalId) { clearInterval(intervalId); intervalId = null; }
+      toggleBtn.textContent = 'Iniciar';
     }
 
-    const mainPhoto = document.getElementById('recipe-main-photo');
-    const mainCaption = document.getElementById('recipe-main-caption');
-    document.querySelectorAll('.gallery-thumb-btn').forEach(function(btn) {
-        btn.addEventListener('click', function() {
-            if (mainPhoto) {
-                mainPhoto.src = btn.dataset.fullSrc;
-                mainPhoto.srcset = btn.dataset.fullSrcset || '';
-                mainPhoto.alt = btn.dataset.fullAlt || '';
-            }
-            if (mainCaption) {
-                mainCaption.textContent = btn.dataset.fullCaption || '';
-            }
-        });
+    toggleBtn.addEventListener('click', function() {
+      if (intervalId) {
+        stop();
+      } else {
+        if (remaining <= 0) remaining = initial;
+        box.classList.remove('border-success', 'bg-success-subtle');
+        toggleBtn.textContent = 'Pausar';
+        intervalId = setInterval(function() {
+          remaining -= 1;
+          display.textContent = fmtTimer(Math.max(0, remaining));
+          if (remaining <= 0) {
+            stop();
+            box.classList.add('border-success', 'bg-success-subtle');
+            toggleBtn.textContent = '¡Listo!';
+          }
+        }, 1000);
+      }
     });
+
+    resetBtn.addEventListener('click', function() {
+      stop();
+      remaining = initial;
+      display.textContent = fmtTimer(remaining);
+      box.classList.remove('border-success', 'bg-success-subtle');
+    });
+  });
 });
 </script>
 {% endblock extra_js %}

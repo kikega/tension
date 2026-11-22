@@ -1,0 +1,78 @@
+{% extends "recipes/base.html" %}
+{% block title %}Mis colecciones — Recetas · egalvez.es{% endblock %}
+
+{% block content %}
+<header class="mb-4">
+  <h1 class="rec-hero-title mb-1">Mis colecciones</h1>
+  <p class="text-muted mb-0">Agrupa recetas en listas personales (ej. «Cenas rápidas», «Batch cooking», «Para invitados»).</p>
+</header>
+
+<section class="rec-panel p-3 p-md-4 mb-4">
+  <form method="post" class="row g-2 align-items-end">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    <div class="col-md-9">
+      <label for="col-name" class="form-label small text-muted mb-1">Nueva colección</label>
+      <input id="col-name" type="text" name="name" class="form-control" required maxlength="120" placeholder="ej. Cenas en 15 minutos">
+    </div>
+    <div class="col-md-3 d-grid">
+      <button type="submit" class="btn btn-rec-primary">
+        <i class="bi bi-folder-plus me-1"></i>Crear colección
+      </button>
+    </div>
+  </form>
+</section>
+
+{% if collections %}
+<div class="row row-cols-1 row-cols-md-2 g-3">
+  {% for col in collections %}
+  <div class="col">
+    <article class="rec-panel p-3 h-100 d-flex flex-column">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+        <div>
+          <h2 class="h5 font-serif fw-bold mb-0">{{ col.name }}</h2>
+          <span class="small text-muted">{{ col.recipes.count }} receta{{ col.recipes.count|pluralize }}</span>
+        </div>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="delete">
+          <input type="hidden" name="collection_id" value="{{ col.id }}">
+          <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar colección">
+            <i class="bi bi-trash"></i>
+          </button>
+        </form>
+      </div>
+
+      {% if col.recipes.all %}
+      <ul class="list-unstyled small mb-3">
+        {% for rec in col.recipes.all|slice:":5" %}
+        <li class="py-1 border-bottom">
+          <a href="{% url 'recipe_detail' rec.pk %}" class="text-decoration-none text-dark">{{ rec.name }}</a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="small text-muted mb-3">Sin recetas todavía. Añádelas desde el detalle de cualquier receta.</p>
+      {% endif %}
+
+      <div class="mt-auto d-flex gap-2">
+        <a href="{% url 'recipe_list' %}?collection={{ col.id }}" class="btn btn-sm btn-rec-outline flex-grow-1">
+          Ver en catálogo
+        </a>
+        {% if col.recipes.all %}
+        <a href="{% url 'shopping_list' %}?{% for rec in col.recipes.all %}r={{ rec.id }}{% if not forloop.last %}&{% endif %}{% endfor %}"
+           class="btn btn-sm btn-rec-outline">
+          <i class="bi bi-cart3 me-1"></i>Compra
+        </a>
+        {% endif %}
+      </div>
+    </article>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="rec-panel p-4 text-center text-muted">
+  Todavía no has creado ninguna colección personal.
+</div>
+{% endif %}
+{% endblock content %}

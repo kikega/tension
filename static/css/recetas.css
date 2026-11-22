@@ -1,0 +1,466 @@
+/* ==========================================================================
+   Recetas · egalvez.es — Sistema de diseño editorial claro y fotográfico
+   ========================================================================== */
+
+:root {
+  --rec-bg: #faf7f2;
+  --rec-surface: #ffffff;
+  --rec-surface-alt: #f3ede3;
+  --rec-border: #e6dfd3;
+  --rec-ink: #231f1c;
+  --rec-muted: #665e56;
+  --rec-accent: #c8553d;
+  --rec-accent-hover: #a6412c;
+  --rec-accent-soft: #fae7e1;
+  --rec-leaf: #2f6b3b;
+  --rec-leaf-soft: #e6f2e8;
+  --rec-amber: #9c6615;
+  --rec-amber-soft: #fdf3dc;
+  --rec-radius: 0.9rem;
+  --rec-shadow: 0 2px 12px rgba(35, 31, 28, 0.06);
+  --rec-shadow-hover: 0 8px 24px rgba(35, 31, 28, 0.11);
+  --font-serif: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body.recetas-body {
+  background-color: var(--rec-bg);
+  color: var(--rec-ink);
+  font-family: var(--font-sans);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+main.recetas-main {
+  flex: 1 0 auto;
+}
+
+.font-serif {
+  font-family: var(--font-serif);
+}
+
+/* Accesibilidad: enlace para saltar al contenido */
+.skip-link {
+  position: absolute;
+  top: -100%;
+  left: 1rem;
+  z-index: 1100;
+  background: var(--rec-ink);
+  color: #fff;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  text-decoration: none;
+}
+.skip-link:focus {
+  top: 0.75rem;
+}
+
+/* Tipografía fluida accesible (máx <= 2.5x mín para WCAG 1.4.4) */
+.rec-hero-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.75rem);
+  line-height: 1.15;
+  color: var(--rec-ink);
+}
+
+.rec-detail-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.6rem, 1.15rem + 1.8vw, 2.5rem);
+  line-height: 1.18;
+  color: var(--rec-ink);
+}
+
+/* Navbar */
+.rec-navbar {
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--rec-border);
+}
+
+.rec-navbar .navbar-brand {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  color: var(--rec-ink);
+  font-size: 1.35rem;
+}
+
+.rec-navbar .nav-link {
+  color: var(--rec-muted);
+  font-weight: 500;
+}
+
+.rec-navbar .nav-link:hover,
+.rec-navbar .nav-link.active {
+  color: var(--rec-accent);
+}
+
+/* Botones de acento */
+.btn-rec-primary {
+  background-color: var(--rec-accent);
+  border-color: var(--rec-accent);
+  color: #fff;
+  font-weight: 600;
+}
+.btn-rec-primary:hover,
+.btn-rec-primary:focus-visible {
+  background-color: var(--rec-accent-hover);
+  border-color: var(--rec-accent-hover);
+  color: #fff;
+}
+
+.btn-rec-outline {
+  border: 1px solid var(--rec-border);
+  background: var(--rec-surface);
+  color: var(--rec-ink);
+  font-weight: 500;
+}
+.btn-rec-outline:hover,
+.btn-rec-outline:focus-visible {
+  border-color: var(--rec-accent);
+  color: var(--rec-accent);
+  background: var(--rec-accent-soft);
+}
+
+/* Tarjetas de receta con container queries */
+.rec-card-wrapper {
+  container-type: inline-size;
+}
+
+.rec-card {
+  background: var(--rec-surface);
+  border: 1px solid var(--rec-border);
+  border-radius: var(--rec-radius);
+  box-shadow: var(--rec-shadow);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  overflow: hidden;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.rec-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--rec-shadow-hover);
+}
+
+.rec-card-media {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background: var(--rec-surface-alt);
+  overflow: hidden;
+  display: block;
+}
+
+.rec-card-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.rec-card-placeholder {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: #b5aa9c;
+  background: linear-gradient(135deg, #f3ede3 0%, #eae1d2 100%);
+  font-size: 2.2rem;
+}
+
+.rec-card-title {
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--rec-ink);
+  text-decoration: none;
+}
+
+.rec-card-title:hover {
+  color: var(--rec-accent);
+}
+
+@container (max-width: 260px) {
+  .rec-card-meta-secondary {
+    display: none;
+  }
+}
+
+/* Superficies y paneles */
+.rec-panel {
+  background: var(--rec-surface);
+  border: 1px solid var(--rec-border);
+  border-radius: var(--rec-radius);
+  box-shadow: var(--rec-shadow);
+}
+
+.rec-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--rec-border);
+  background: var(--rec-surface);
+  color: var(--rec-ink);
+  font-size: 0.875rem;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.rec-chip:hover,
+.rec-chip.active {
+  background: var(--rec-accent);
+  border-color: var(--rec-accent);
+  color: #fff;
+}
+
+.badge-dash {
+  background-color: var(--rec-leaf-soft);
+  color: var(--rec-leaf);
+  border: 1px solid rgba(47, 107, 59, 0.22);
+  font-weight: 600;
+}
+
+.badge-allergen {
+  background-color: var(--rec-amber-soft);
+  color: var(--rec-amber);
+  border: 1px solid rgba(156, 102, 21, 0.25);
+  font-weight: 600;
+}
+
+.badge-soft {
+  background-color: var(--rec-surface-alt);
+  color: var(--rec-ink);
+  font-weight: 500;
+}
+
+/* Hero de detalle */
+.rec-detail-hero {
+  aspect-ratio: 16 / 9;
+  max-height: 460px;
+  width: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.rec-thumb-btn {
+  width: 92px;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: var(--rec-surface-alt);
+  flex-shrink: 0;
+}
+.rec-thumb-btn.active,
+.rec-thumb-btn:hover {
+  border-color: var(--rec-accent);
+}
+.rec-thumb-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Ingredientes tachables */
+.ing-check-input:checked + .ing-label {
+  text-decoration: line-through;
+  color: var(--rec-muted);
+}
+
+/* Pasos numerados */
+.step-number {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: var(--rec-accent);
+  color: #fff;
+  font-weight: 700;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.step-tip {
+  background: var(--rec-amber-soft);
+  border-left: 3px solid var(--rec-amber);
+  color: #5c3c0c;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.step-photo {
+  aspect-ratio: 16 / 10;
+  max-width: 360px;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 0.6rem;
+}
+
+/* Tarjetas de macros */
+.macro-box {
+  background: var(--rec-surface-alt);
+  border-radius: 0.7rem;
+  padding: 0.75rem 0.5rem;
+  text-align: center;
+}
+.macro-box .macro-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--rec-ink);
+  line-height: 1.2;
+}
+.macro-box .macro-label {
+  font-size: 0.75rem;
+  color: var(--rec-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Footer */
+.rec-footer {
+  border-top: 1px solid var(--rec-border);
+  background: var(--rec-surface);
+  color: var(--rec-muted);
+}
+
+/* Foco visible accesible */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--rec-accent);
+  outline-offset: 2px;
+}
+
+/* Editor guiado de recetas (Fase 5) */
+.rec-wizard-nav .nav-link {
+  color: var(--rec-muted);
+  border: 1px solid var(--rec-border);
+  background: var(--rec-surface);
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 0.45rem 1rem;
+}
+.rec-wizard-nav .nav-link.active {
+  background: var(--rec-accent);
+  border-color: var(--rec-accent);
+  color: #fff;
+}
+
+.step-editor-row {
+  background: var(--rec-surface);
+  border: 1px solid var(--rec-border);
+  border-radius: 0.65rem;
+}
+.step-editor-row.dragging {
+  opacity: 0.55;
+  border-style: dashed;
+  border-color: var(--rec-accent);
+}
+.drag-handle {
+  cursor: grab;
+  color: var(--rec-muted);
+}
+
+.field-hint {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--rec-muted);
+  margin-bottom: 0.25rem;
+}
+
+.field-error-msg {
+  display: none;
+  color: #b42318;
+  font-size: 0.85rem;
+  margin-top: 0.25rem;
+}
+
+/* Validación diferida tras interacción (:user-invalid) */
+.rec-editor-form :is(input, select, textarea):user-invalid {
+  border-color: #b42318;
+  background-color: #fef3f2;
+}
+.rec-editor-form :is(input, select, textarea):user-invalid + .field-error-msg {
+  display: block;
+}
+
+.checkbox-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+}
+.checkbox-grid label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+/* Semáforo nutricional y barras % IR (Fase 6) */
+.traffic-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+}
+.traffic-green {
+  background: var(--rec-leaf-soft);
+  color: var(--rec-leaf);
+}
+.traffic-amber {
+  background: var(--rec-amber-soft);
+  color: var(--rec-amber);
+}
+.traffic-red {
+  background: #fde8e8;
+  color: #b42318;
+}
+
+.ir-bar {
+  height: 6px;
+  background: var(--rec-surface-alt);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.ir-bar-fill {
+  height: 100%;
+  background: var(--rec-accent);
+  border-radius: 999px;
+}
+.ir-bar-fill.ir-sodium-high {
+  background: #b42318;
+}
+.compare-best {
+  background-color: var(--rec-leaf-soft) !important;
+  color: var(--rec-leaf);
+  font-weight: 700;
+}
+
+/* Impresión limpia (Fase 8: lista de la compra y recetas) */
+@media print {
+  .rec-navbar,
+  .rec-footer,
+  .no-print {
+    display: none !important;
+  }
+  body.recetas-body {
+    background: #fff !important;
+  }
+  .rec-panel {
+    box-shadow: none !important;
+    border: 1px solid #ccc !important;
+  }
+}

@@ -5,8 +5,11 @@ from .models import (
     IngredientGroup,
     Recipe,
     RecipeCategory,
+    RecipeCollection,
+    RecipeFavorite,
     RecipeIngredient,
     RecipeMedia,
+    RecipeNote,
     RecipeStep,
     RecipeTag,
     Utensil,
@@ -128,3 +131,23 @@ class RecipeAdmin(admin.ModelAdmin):
             "fields": ("created_at", "updated_at"),
         }),
     )
+
+
+@admin.register(RecipeFavorite)
+class RecipeFavoriteAdmin(admin.ModelAdmin):
+    list_display = ("user", "recipe", "created_at")
+    search_fields = ("user__email", "recipe__name")
+
+
+@admin.register(RecipeNote)
+class RecipeNoteAdmin(admin.ModelAdmin):
+    list_display = ("user", "recipe", "rating", "updated_at")
+    list_filter = ("rating",)
+    search_fields = ("user__email", "recipe__name", "note")
+
+
+@admin.register(RecipeCollection)
+class RecipeCollectionAdmin(admin.ModelAdmin):
+    list_display = ("name", "user", "created_at")
+    search_fields = ("name", "user__email")
+    filter_horizontal = ("recipes",)

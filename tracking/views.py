@@ -684,7 +684,20 @@ class FoodLogCreateView(LoginRequiredMixin, CreateView):
         if self.request.POST:
             data['items'] = FoodLogItemFormSet(self.request.POST, form_kwargs={'user': self.request.user})
         else:
-            data['items'] = FoodLogItemFormSet(form_kwargs={'user': self.request.user})
+            initial_items = []
+            prefilled_recipe = None
+            raw_recipe_id = (self.request.GET.get("recipe") or "").strip()
+            if raw_recipe_id.isdigit():
+                prefilled_recipe = Recipe.objects.visible_for(self.request.user).filter(pk=int(raw_recipe_id)).first()
+                if prefilled_recipe is not None:
+                    raw_servings = (self.request.GET.get("servings") or "").strip()
+                    try:
+                        servings_val = max(0.25, float(raw_servings)) if raw_servings else 1.0
+                    except ValueError:
+                        servings_val = 1.0
+                    initial_items.append({"recipe": prefilled_recipe.pk, "servings": servings_val})
+            data['prefilled_recipe'] = prefilled_recipe
+            data['items'] = FoodLogItemFormSet(initial=initial_items, form_kwargs={'user': self.request.user})
         data['categories'] = FoodCategory.objects.all()
         data['available_recipes'] = Recipe.objects.visible_for(self.request.user).order_by("name")
         foods_qs = Food.objects.filter(

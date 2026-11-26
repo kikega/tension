@@ -20,6 +20,6 @@ dev = [
     "django-debug-toolbar>=6.2.0",
 ]
 prod = [
-    "psycopg2>=2.9.11",
-    "uvicorn[standard]>=0.42.0",
+    "gunicorn>=27.0.1",
+    "psycopg>=3.3.9",
 ]

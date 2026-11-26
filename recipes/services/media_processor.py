@@ -2,7 +2,7 @@
 
 from io import BytesIO
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 import uuid
 
 from django.core.exceptions import ValidationError
@@ -70,7 +70,7 @@ def _encode_webp(img: Image.Image) -> bytes:
 
 def process_image_variants(
     uploaded_file,
-    widths: Dict[str, int] | None = None,
+    widths: Optional[Dict[str, int]] = None,
 ) -> Tuple[Dict[str, ContentFile], Tuple[int, int]]:
     """Convierte una imagen subida en variantes WebP normalizadas (EXIF transpuesto y eliminado).
 

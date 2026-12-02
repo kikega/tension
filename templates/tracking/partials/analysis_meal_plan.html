@@ -20,7 +20,7 @@
         <span><i class="bi bi-bullseye me-2 text-warning"></i>Objetivos Semanales</span>
         <div class="d-flex align-items-center gap-2">
             {% if meal_planner_debug.planned_recipe_ids %}
-            <a href="{% recetas_url 'shopping_list' %}?{% for rid in meal_planner_debug.planned_recipe_ids %}r={{ rid }}{% if not forloop.last %}&{% endif %}{% endfor %}"
+            <a href="{% compra_url 'import_from_recipes' %}?{% for rid in meal_planner_debug.planned_recipe_ids %}r={{ rid }}{% if not forloop.last %}&{% endif %}{% endfor %}"
                class="btn btn-sm btn-outline-warning">
                 <i class="bi bi-cart3 me-1"></i>Lista de la compra semanal
             </a>

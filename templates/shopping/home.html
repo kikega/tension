@@ -1,0 +1,312 @@
+{% extends "shopping/base.html" %}
+{% block title %}Lista de la compra — {{ household.name }} · Compra{% endblock %}
+
+{% block content %}
+<header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 mb-md-4">
+  <div>
+    <h1 class="h3 fw-bold mb-0">
+      Lista de la compra
+      <span class="badge shop-badge-soft align-middle ms-1">{{ total_items_count }}</span>
+    </h1>
+    <p class="text-muted mb-0 small">
+      {{ household.name }} · {{ members_count }} miembro{{ members_count|pluralize }}
+    </p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{% url 'import_from_recipes' %}" class="btn btn-sm btn-shop-outline">
+      <i class="bi bi-journal-arrow-down me-1"></i>Desde recetas
+    </a>
+    <a href="{% url 'supermarket_list' %}" class="btn btn-sm btn-shop-outline">
+      <i class="bi bi-shop me-1"></i>Supermercados
+    </a>
+    <a href="{% url 'household_detail' %}" class="btn btn-sm btn-shop-outline">
+      <i class="bi bi-house-heart me-1"></i>Hogar
+    </a>
+  </div>
+</header>
+
+{% if active_trip %}
+<section class="trip-banner-active p-3 p-md-4 mb-4" aria-label="Compra en curso">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div class="d-flex align-items-start gap-3">
+      <div class="fs-2 lh-1"><i class="bi bi-cart-check-fill"></i></div>
+      <div>
+        <div class="small text-uppercase fw-semibold opacity-75">Compra en curso</div>
+        <div class="fs-5 fw-bold">
+          {{ active_trip.buyer_display }} está comprando en {{ active_trip.supermarket.name }}
+        </div>
+        <div class="small opacity-75">
+          Iniciada el {{ active_trip.started_at|date:"d/m/Y" }} a las {{ active_trip.started_at|date:"H:i" }}
+        </div>
+      </div>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'trip_active' %}" class="btn btn-light fw-semibold" style="color: var(--shop-accent); min-height: 44px;">
+        <i class="bi bi-phone me-1"></i>Abrir Modo Súper
+      </a>
+      <a href="{% url 'trip_finish' %}" class="btn btn-outline-light" style="min-height: 44px;">
+        Finalizar
+      </a>
+    </div>
+  </div>
+</section>
+{% else %}
+<section class="shop-panel p-3 p-md-4 mb-4" aria-label="Iniciar una compra">
+  <div class="row align-items-center g-3">
+    <div class="col-12 col-lg-5">
+      <h2 class="h6 text-uppercase text-muted fw-bold mb-1">
+        <i class="bi bi-bag-check me-1" style="color: var(--shop-accent);"></i>¿Vas a comprar ahora?
+      </h2>
+      <p class="small text-muted mb-0">
+        Indica el supermercado para que el resto del hogar sepa que estás comprando.
+      </p>
+      {% if last_completed_trip %}
+      <div class="small text-muted mt-1">
+        <i class="bi bi-clock-history me-1"></i>Última compra:
+        <strong>{{ last_completed_trip.buyer_display }}</strong> en
+        <strong>{{ last_completed_trip.supermarket.name }}</strong>
+        ({{ last_completed_trip.completed_at|date:"d/m H:i" }} · {{ last_completed_trip.total_amount|floatformat:2 }} €)
+      </div>
+      {% endif %}
+    </div>
+    <div class="col-12 col-lg-7">
+      {% if active_supermarkets %}
+      <form method="post" action="{% url 'trip_start' %}" class="row g-2 align-items-center">
+        {% csrf_token %}
+        <div class="col-12 col-sm-7">
+          <label for="{{ trip_start_form.supermarket.id_for_label }}" class="visually-hidden">Supermercado</label>
+          {{ trip_start_form.supermarket }}
+        </div>
+        <div class="col-12 col-sm-5">
+          <button type="submit" class="btn btn-shop-primary w-100">
+            <i class="bi bi-cart-plus me-1"></i>Voy a comprar
+          </button>
+        </div>
+      </form>
+      {% else %}
+      <div class="small text-muted">
+        Activa al menos un <a href="{% url 'supermarket_list' %}">supermercado</a> para poder iniciar una compra.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="shop-panel p-3 p-md-4 mb-4" aria-label="Añadir artículo a la lista">
+  <h2 class="h6 text-uppercase text-muted fw-bold mb-3">
+    <i class="bi bi-plus-circle me-1" style="color: var(--shop-accent);"></i>Añadir a la lista
+  </h2>
+  <form method="post" action="{% url 'shopping_home' %}" id="add-item-form">
+    {% csrf_token %}
+    {{ item_form.food_id }}
+    <div class="row g-2 g-md-3">
+      <div class="col-12 col-md-5">
+        <label for="{{ item_form.name.id_for_label }}" class="form-label small fw-semibold mb-1">
+          Artículo o alimento
+        </label>
+        <div class="food-autocomplete-wrap">
+          {{ item_form.name }}
+          <div id="food-suggestions" class="food-autocomplete-list d-none" role="listbox" aria-label="Sugerencias de alimentos"></div>
+        </div>
+        {% if item_form.name.errors %}
+          <div class="invalid-feedback d-block">{{ item_form.name.errors|join:", " }}</div>
+        {% endif %}
+        <div class="form-text small" id="food-link-hint">
+          Busca un alimento del catálogo o escribe cualquier producto libre.
+        </div>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <label for="{{ item_form.category_name.id_for_label }}" class="form-label small fw-semibold mb-1">
+          Categoría
+        </label>
+        {{ item_form.category_name }}
+        <datalist id="shopping-categories">
+          {% for cat in available_categories %}
+          <option value="{{ cat }}"></option>
+          {% endfor %}
+        </datalist>
+      </div>
+
+      <div class="col-6 col-md-2">
+        <label for="{{ item_form.quantity_text.id_for_label }}" class="form-label small fw-semibold mb-1">
+          Cantidad
+        </label>
+        {{ item_form.quantity_text }}
+      </div>
+
+      <div class="col-12 col-md-2 d-flex align-items-end">
+        <button type="submit" class="btn btn-shop-primary w-100">
+          <i class="bi bi-plus-lg me-1"></i>Añadir
+        </button>
+      </div>
+
+      <div class="col-12">
+        <label for="{{ item_form.notes.id_for_label }}" class="visually-hidden">Notas opcionales</label>
+        {{ item_form.notes }}
+      </div>
+    </div>
+  </form>
+</section>
+
+{% if grouped_items %}
+<section aria-label="Artículos pendientes agrupados por categoría">
+  <div class="row row-cols-1 row-cols-lg-2 g-3">
+    {% for group in grouped_items %}
+    <div class="col">
+      <div class="shop-panel p-3 h-100">
+        <div class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom">
+          <h2 class="shop-category-title text-uppercase fw-bold mb-0">{{ group.category }}</h2>
+          <span class="badge shop-badge-soft">{{ group.items|length }}</span>
+        </div>
+
+        <ul class="list-unstyled mb-0">
+          {% for item in group.items %}
+          <li class="shop-item-row d-flex justify-content-between align-items-start gap-2">
+            <div class="flex-grow-1">
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="fw-semibold">{{ item.name }}</span>
+                {% if item.quantity_text %}
+                  <span class="badge shop-badge-soft">{{ item.quantity_text }}</span>
+                {% endif %}
+                {% if item.food_id %}
+                  <span class="badge bg-light text-muted border" title="Vinculado al catálogo nutricional">
+                    <i class="bi bi-apple"></i>
+                  </span>
+                {% endif %}
+              </div>
+              {% if item.notes %}
+                <div class="small text-muted mt-1">{{ item.notes }}</div>
+              {% endif %}
+              <div class="small text-muted mt-1" style="font-size: 0.78rem;">
+                Añadido por {{ item.added_by_display }} · {{ item.added_at|date:"d/m H:i" }}
+              </div>
+            </div>
+
+            <div class="d-flex gap-1 flex-shrink-0">
+              <a href="{% url 'shopping_item_edit' item.pk %}"
+                 class="btn btn-sm btn-shop-outline"
+                 aria-label="Editar {{ item.name }}"
+                 title="Editar">
+                <i class="bi bi-pencil"></i>
+              </a>
+              <form method="post" action="{% url 'shopping_item_delete' item.pk %}"
+                    onsubmit="return confirm('¿Eliminar «{{ item.name|escapejs }}» de la lista?');">
+                {% csrf_token %}
+                <button type="submit"
+                        class="btn btn-sm btn-outline-danger"
+                        style="min-height: 36px;"
+                        aria-label="Eliminar {{ item.name }}"
+                        title="Eliminar">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </form>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+<section class="shop-panel p-4 p-md-5 text-center">
+  <div class="fs-1 mb-2" style="color: var(--shop-accent);">
+    <i class="bi bi-cart3"></i>
+  </div>
+  <h2 class="h5 fw-bold mb-1">La lista está vacía</h2>
+  <p class="text-muted small mb-0">
+    Cualquier miembro de <strong>{{ household.name }}</strong> puede añadir alimentos del catálogo o productos libres arriba.
+  </p>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+  const nameInput = document.getElementById('{{ item_form.name.id_for_label }}');
+  const foodIdInput = document.getElementById('{{ item_form.food_id.id_for_label }}');
+  const categoryInput = document.getElementById('{{ item_form.category_name.id_for_label }}');
+  const listEl = document.getElementById('food-suggestions');
+  const hintEl = document.getElementById('food-link-hint');
+  if (!nameInput || !listEl) return;
+
+  let timer = null;
+  let selectedFoodName = '';
+
+  function hideSuggestions() {
+    listEl.classList.add('d-none');
+    listEl.innerHTML = '';
+  }
+
+  function selectFood(food) {
+    nameInput.value = food.name;
+    selectedFoodName = food.name;
+    if (foodIdInput) foodIdInput.value = String(food.id);
+    if (categoryInput && food.category) categoryInput.value = food.category;
+    if (hintEl) hintEl.textContent = 'Alimento seleccionado del catálogo nutricional.';
+    hideSuggestions();
+  }
+
+  nameInput.addEventListener('input', function() {
+    const q = nameInput.value.trim();
+    if (selectedFoodName && q.toLowerCase() !== selectedFoodName.toLowerCase()) {
+      selectedFoodName = '';
+      if (foodIdInput) foodIdInput.value = '';
+      if (hintEl) hintEl.textContent = 'Producto de texto libre (no vinculado al catálogo).';
+    }
+    clearTimeout(timer);
+    if (q.length < 2) {
+      hideSuggestions();
+      return;
+    }
+    timer = setTimeout(async () => {
+      try {
+        const resp = await fetch("{% url 'api_food_search' %}?q=" + encodeURIComponent(q));
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const foods = (data.foods || []).slice(0, 8);
+        if (!foods.length) {
+          hideSuggestions();
+          return;
+        }
+        listEl.innerHTML = '';
+        foods.forEach(food => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'food-autocomplete-item';
+          btn.setAttribute('role', 'option');
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'fw-semibold small';
+          nameSpan.textContent = food.name;
+          btn.appendChild(nameSpan);
+
+          if (food.category) {
+            const catSpan = document.createElement('span');
+            catSpan.className = 'badge shop-badge-soft';
+            catSpan.textContent = food.category;
+            btn.appendChild(catSpan);
+          }
+
+          btn.addEventListener('click', () => selectFood(food));
+          listEl.appendChild(btn);
+        });
+        listEl.classList.remove('d-none');
+      } catch (err) {
+        hideSuggestions();
+      }
+    }, 180);
+  });
+
+  document.addEventListener('click', function(ev) {
+    if (!ev.target.closest('.food-autocomplete-wrap')) {
+      hideSuggestions();
+    }
+  });
+})();
+</script>
+{% endblock %}

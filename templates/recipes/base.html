@@ -48,7 +48,7 @@
             </a>
           </li>
           <li class="nav-item">
-            <a class="nav-link {% if url_name == 'shopping_list' %}active{% endif %}" href="{% url 'shopping_list' %}">
+            <a class="nav-link" href="{{ COMPRA_BASE_URL }}/">
               <i class="bi bi-cart3 me-1"></i>Compra
             </a>
           </li>
@@ -158,6 +158,7 @@
         <a href="{% url 'recipe_list' %}" class="text-decoration-none text-muted">Explorar</a>
         <a href="{% url 'what_can_i_cook' %}" class="text-decoration-none text-muted">¿Qué cocino?</a>
         <a href="{% url 'recetas_food_list' %}" class="text-decoration-none text-muted">Alimentos</a>
+        <a href="{{ COMPRA_BASE_URL }}/" class="text-decoration-none text-muted">Compra</a>
         <a href="{{ TENSION_BASE_URL }}/" class="text-decoration-none text-muted">Salud App</a>
       </div>
     </div>

@@ -1,4 +1,5 @@
 {% extends "recipes/base.html" %}
+{% load site_urls %}
 {% block title %}Mis colecciones — Recetas · egalvez.es{% endblock %}
 
 {% block content %}
@@ -60,7 +61,7 @@
           Ver en catálogo
         </a>
         {% if col.recipes.all %}
-        <a href="{% url 'shopping_list' %}?{% for rec in col.recipes.all %}r={{ rec.id }}{% if not forloop.last %}&{% endif %}{% endfor %}"
+        <a href="{% compra_url 'import_from_recipes' %}?{% for rec in col.recipes.all %}r={{ rec.id }}{% if not forloop.last %}&{% endif %}{% endfor %}"
            class="btn btn-sm btn-rec-outline">
           <i class="bi bi-cart3 me-1"></i>Compra
         </a>

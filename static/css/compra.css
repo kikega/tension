@@ -1,0 +1,337 @@
+/* Estilos específicos para compra.egalvez.es (mobile-first, limpio y táctil) */
+
+:root {
+  --shop-bg: #f4f7f6;
+  --shop-surface: #ffffff;
+  --shop-border: #dce5e2;
+  --shop-accent: #0f766e;
+  --shop-accent-hover: #0b5d57;
+  --shop-accent-soft: #e6f4f1;
+  --shop-ink: #162624;
+  --shop-muted: #5c6f6c;
+}
+
+body.compra-body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--shop-bg);
+  color: var(--shop-ink);
+}
+
+.compra-main {
+  flex: 1 0 auto;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 2000;
+  padding: 0.5rem 1rem;
+  background: var(--shop-accent);
+  color: #fff;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: 0.5rem;
+  top: 0.5rem;
+  border-radius: 0.375rem;
+}
+
+.shop-navbar {
+  background-color: var(--shop-surface);
+  border-bottom: 1px solid var(--shop-border);
+  box-shadow: 0 2px 10px rgba(15, 118, 110, 0.05);
+}
+
+.shop-navbar .navbar-brand {
+  font-weight: 700;
+  color: var(--shop-ink);
+}
+
+.shop-navbar .nav-link {
+  color: var(--shop-muted);
+  font-weight: 500;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.shop-navbar .nav-link:hover,
+.shop-navbar .nav-link.active {
+  color: var(--shop-accent);
+  background-color: var(--shop-accent-soft);
+}
+
+.shop-panel {
+  background: var(--shop-surface);
+  border: 1px solid var(--shop-border);
+  border-radius: 1rem;
+  box-shadow: 0 2px 12px rgba(22, 38, 36, 0.04);
+}
+
+.btn-shop-primary {
+  background-color: var(--shop-accent);
+  border-color: var(--shop-accent);
+  color: #ffffff;
+  font-weight: 600;
+  min-height: 44px;
+}
+
+.btn-shop-primary:hover,
+.btn-shop-primary:focus {
+  background-color: var(--shop-accent-hover);
+  border-color: var(--shop-accent-hover);
+  color: #ffffff;
+}
+
+.btn-shop-outline {
+  color: var(--shop-accent);
+  border-color: var(--shop-border);
+  background: var(--shop-surface);
+  font-weight: 500;
+  min-height: 44px;
+}
+
+.btn-shop-outline:hover,
+.btn-shop-outline:focus {
+  background-color: var(--shop-accent-soft);
+  border-color: var(--shop-accent);
+  color: var(--shop-accent-hover);
+}
+
+.btn-sm.btn-shop-primary,
+.btn-sm.btn-shop-outline {
+  min-height: 36px;
+}
+
+.shop-badge-soft {
+  background-color: var(--shop-accent-soft);
+  color: var(--shop-accent);
+  font-weight: 600;
+}
+
+.supermarket-dot {
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.invite-code-box {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1.35rem;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+  color: var(--shop-accent);
+  background: var(--shop-accent-soft);
+  border: 1px dashed var(--shop-accent);
+  border-radius: 0.75rem;
+  padding: 0.65rem 1rem;
+}
+
+.shop-footer {
+  background: var(--shop-surface);
+  border-top: 1px solid var(--shop-border);
+  color: var(--shop-muted);
+}
+
+/* Autocompletado de alimentos */
+.food-autocomplete-wrap {
+  position: relative;
+}
+
+.food-autocomplete-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 1050;
+  max-height: 260px;
+  overflow-y: auto;
+  background: var(--shop-surface);
+  border: 1px solid var(--shop-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 10px 24px rgba(22, 38, 36, 0.12);
+  margin-top: 0.25rem;
+}
+
+.food-autocomplete-item {
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 0.65rem 0.9rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.food-autocomplete-item:hover,
+.food-autocomplete-item:focus {
+  background: var(--shop-accent-soft);
+  outline: none;
+}
+
+.shop-item-row {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--shop-border);
+}
+
+.shop-item-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.shop-category-title {
+  color: var(--shop-accent);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+}
+
+/* Modo Súper (optimizado para móvil con una mano) */
+.trip-banner-active {
+  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+  color: #ffffff;
+  border-radius: 1rem;
+  box-shadow: 0 6px 20px rgba(15, 118, 110, 0.22);
+}
+
+.trip-sticky-header {
+  position: sticky;
+  top: 58px;
+  z-index: 1020;
+  background: var(--shop-surface);
+  border: 1px solid var(--shop-border);
+  border-radius: 1rem;
+  box-shadow: 0 4px 16px rgba(22, 38, 36, 0.08);
+}
+
+.cart-touch-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 56px;
+  padding: 0.65rem 0.5rem;
+  border-bottom: 1px solid var(--shop-border);
+  transition: background-color 0.15s ease;
+}
+
+.cart-touch-row:last-child {
+  border-bottom: 0;
+}
+
+.cart-touch-row.is-checked {
+  opacity: 0.78;
+}
+
+.cart-touch-row.is-checked .cart-item-title {
+  text-decoration: line-through;
+  color: var(--shop-muted);
+}
+
+.cart-toggle-btn {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0.25rem 0;
+  min-height: 48px;
+  color: inherit;
+  cursor: pointer;
+}
+
+.cart-check-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--shop-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #ffffff;
+  background: #ffffff;
+  font-size: 1rem;
+}
+
+.cart-touch-row.is-checked .cart-check-circle {
+  background: var(--shop-accent);
+}
+
+.cart-price-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 0.75rem;
+  border: 1px solid var(--shop-border);
+  background: var(--shop-bg);
+  color: var(--shop-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0 0.6rem;
+  flex-shrink: 0;
+}
+
+.cart-price-btn.has-price {
+  background: var(--shop-accent-soft);
+  border-color: var(--shop-accent);
+  color: var(--shop-accent);
+}
+
+.trip-fab-extra {
+  position: fixed;
+  right: 1rem;
+  bottom: 1.25rem;
+  z-index: 1035;
+  border-radius: 999px;
+  padding: 0.75rem 1.25rem;
+  box-shadow: 0 8px 24px rgba(15, 118, 110, 0.32);
+}
+
+.trip-mobile-spacer {
+  height: 4.5rem;
+}
+
+/* Dashboard (optimizado para escritorio y tablet) */
+.kpi-card {
+  background: var(--shop-surface);
+  border: 1px solid var(--shop-border);
+  border-radius: 1rem;
+  padding: 1.15rem 1.25rem;
+  height: 100%;
+}
+
+.kpi-label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--shop-muted);
+  font-weight: 700;
+}
+
+.kpi-value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: var(--shop-ink);
+  line-height: 1.2;
+}
+
+.chart-canvas-wrap {
+  position: relative;
+  height: 280px;
+}
+
+.price-pill-best {
+  background-color: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+  font-weight: 600;
+}

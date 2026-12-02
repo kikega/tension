@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "tracking",
     "nutrition",
     "recipes",
+    "shopping",
 ]
 
 MIDDLEWARE = [
@@ -107,10 +108,13 @@ FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o755
 # HostRoutingMiddleware selecciona el urlconf según el host de la petición.
 TENSION_HOST = env("TENSION_HOST", default="tension.egalvez.es")
 RECETAS_HOST = env("RECETAS_HOST", default="recetas.egalvez.es")
+COMPRA_HOST = env("COMPRA_HOST", default="compra.egalvez.es")
 HOST_URLCONFS = {
     RECETAS_HOST: "config.urls_recetas",
-    # Desarrollo local: http://recetas.localhost:8000 resuelve a 127.0.0.1
+    COMPRA_HOST: "config.urls_compra",
+    # Desarrollo local: http://recetas.localhost:8000 y http://compra.localhost:8000 resuelven a 127.0.0.1
     "recetas.localhost": "config.urls_recetas",
+    "compra.localhost": "config.urls_compra",
 }
 
 # Sesión compartida (SSO) entre subdominios. En producción: ".egalvez.es".
@@ -122,6 +126,7 @@ CSRF_TRUSTED_ORIGINS = env.list(
     default=[
         f"https://{TENSION_HOST}",
         f"https://{RECETAS_HOST}",
+        f"https://{COMPRA_HOST}",
     ],
 )
 

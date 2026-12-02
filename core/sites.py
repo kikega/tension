@@ -1,23 +1,26 @@
-"""Utilidades para construir URLs entre subdominios (tensión ↔ recetas)."""
+"""Utilidades para construir URLs entre subdominios (tensión ↔ recetas ↔ compra)."""
 
 from django.conf import settings
 from django.http.request import split_domain_port
 from django.urls import reverse
 
-LOCAL_HOSTS = {"localhost", "127.0.0.1", "recetas.localhost", "testserver"}
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "recetas.localhost", "compra.localhost", "testserver"}
 
 
 def get_site_base_url(site: str, request=None) -> str:
-    """Devuelve la URL base (esquema + host[:puerto]) para 'tension' o 'recetas'.
+    """Devuelve la URL base (esquema + host[:puerto]) para 'tension', 'recetas' o 'compra'.
 
     En desarrollo local (cuando el host de la petición es localhost/127.0.0.1/
-    recetas.localhost) conserva el esquema y el puerto y alterna entre
-    ``localhost`` y ``recetas.localhost``. En producción usa ``https://`` con
-    ``TENSION_HOST`` / ``RECETAS_HOST``.
+    recetas.localhost/compra.localhost) conserva el esquema y el puerto y alterna
+    entre ``localhost``, ``recetas.localhost`` y ``compra.localhost``. En producción
+    usa ``https://`` con ``TENSION_HOST`` / ``RECETAS_HOST`` / ``COMPRA_HOST``.
     """
     if site == "recetas":
         prod_host = settings.RECETAS_HOST
         local_host = "recetas.localhost"
+    elif site == "compra":
+        prod_host = settings.COMPRA_HOST
+        local_host = "compra.localhost"
     elif site == "tension":
         prod_host = settings.TENSION_HOST
         local_host = "localhost"
@@ -40,6 +43,12 @@ def get_site_base_url(site: str, request=None) -> str:
 
 def build_site_url(site: str, url_name: str, request=None, args=None, kwargs=None) -> str:
     """Resuelve ``url_name`` en el urlconf del sitio destino y devuelve la URL absoluta."""
-    urlconf = "config.urls_recetas" if site == "recetas" else "config.urls"
-    path = reverse(url_name, urlconf=urlconf, args=args, kwargs=kwargs)
+    urlconfs = {
+        "recetas": "config.urls_recetas",
+        "compra": "config.urls_compra",
+        "tension": "config.urls",
+    }
+    if site not in urlconfs:
+        raise ValueError(f"Sitio desconocido: {site!r}")
+    path = reverse(url_name, urlconf=urlconfs[site], args=args, kwargs=kwargs)
     return f"{get_site_base_url(site, request=request)}{path}"

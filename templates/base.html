@@ -167,6 +167,12 @@
                 </a>
               </li>
               <li>
+                <a class="dropdown-item" href="{{ COMPRA_BASE_URL }}/">
+                  <i class="bi bi-cart3 me-2 text-secondary"></i>Lista de la Compra
+                  <i class="bi bi-box-arrow-up-right ms-1 small text-muted"></i>
+                </a>
+              </li>
+              <li>
                 <a class="dropdown-item {% if url_name == 'supplement_list' %}active{% endif %}" href="{% url 'supplement_list' %}">
                   <i class="bi bi-capsule-pill me-2 text-secondary"></i>Catálogo de Suplementos
                 </a>

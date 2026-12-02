@@ -1,0 +1,136 @@
+{% extends "shopping/base.html" %}
+{% block title %}Finalizar compra en {{ active_trip.supermarket.name }} — Compra{% endblock %}
+
+{% block content %}
+<header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Finalizar compra</h1>
+    <p class="text-muted small mb-0 d-flex align-items-center gap-2">
+      <span class="supermarket-dot" style="background-color: {{ active_trip.supermarket.color }};"></span>
+      <span>{{ active_trip.supermarket.name }} · {{ active_trip.buyer_display }}</span>
+    </p>
+  </div>
+  <a href="{% url 'trip_active' %}" class="btn btn-sm btn-shop-outline">
+    <i class="bi bi-arrow-left me-1"></i>Volver al carro
+  </a>
+</header>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <section class="shop-panel p-4 mb-4">
+      <h2 class="h6 text-uppercase text-muted fw-bold mb-3">Importe y cierre</h2>
+      <form method="post">
+        {% csrf_token %}
+        {% if finish_form.non_field_errors %}
+          <div class="alert alert-danger py-2 small">{{ finish_form.non_field_errors }}</div>
+        {% endif %}
+        <div class="mb-3">
+          <label for="{{ finish_form.total_amount.id_for_label }}" class="form-label fw-semibold">
+            {{ finish_form.total_amount.label }}
+          </label>
+          <div class="input-group">
+            {{ finish_form.total_amount }}
+            <span class="input-group-text fw-bold">€</span>
+          </div>
+          {% if finish_form.total_amount.errors %}
+            <div class="invalid-feedback d-block">{{ finish_form.total_amount.errors|join:", " }}</div>
+          {% endif %}
+          {% if trip_data.priced_subtotal > 0 %}
+            <div class="form-text small">
+              Suma de precios anotados en el carro: <strong>{{ trip_data.priced_subtotal|floatformat:2 }} €</strong>.
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="mb-4">
+          <label for="{{ finish_form.notes.id_for_label }}" class="form-label small fw-semibold">
+            {{ finish_form.notes.label }}
+          </label>
+          {{ finish_form.notes }}
+        </div>
+
+        <button type="submit" class="btn btn-shop-primary w-100">
+          <i class="bi bi-check2-circle me-1"></i>Cerrar compra
+        </button>
+      </form>
+    </section>
+
+    <section class="shop-panel p-4">
+      <h2 class="h6 text-uppercase text-muted fw-bold mb-2">¿Compraste algo extra fuera de lista?</h2>
+      <p class="small text-muted mb-3">Añádelo antes de cerrar para que quede registrado en esta compra.</p>
+      <form method="post" action="{% url 'trip_add_extra' %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="finish">
+        {{ extra_form.food_id }}
+        <div class="mb-2">
+          {{ extra_form.name }}
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">{{ extra_form.quantity_text }}</div>
+          <div class="col-6">{{ extra_form.price }}</div>
+        </div>
+        <button type="submit" class="btn btn-sm btn-shop-outline w-100">
+          <i class="bi bi-plus-lg me-1"></i>Añadir extra a esta compra
+        </button>
+      </form>
+    </section>
+  </div>
+
+  <div class="col-lg-7">
+    <section class="shop-panel p-4 mb-4">
+      <h2 class="h6 text-uppercase text-muted fw-bold mb-3">
+        Artículos comprados <span class="badge shop-badge-soft ms-1">{{ trip_data.in_cart_count }}</span>
+      </h2>
+      {% if trip_data.in_cart_items %}
+      <ul class="list-group list-group-flush">
+        {% for item in trip_data.in_cart_items %}
+        <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+          <div>
+            <span class="fw-semibold">{{ item.name }}</span>
+            {% if item.quantity_text %}
+              <span class="badge shop-badge-soft ms-1">{{ item.quantity_text }}</span>
+            {% endif %}
+            {% if item.is_extra %}
+              <span class="badge bg-warning-subtle text-warning-emphasis border ms-1">Extra</span>
+            {% endif %}
+          </div>
+          {% if item.price is not None %}
+            <span class="fw-semibold text-nowrap">{{ item.price|floatformat:2 }} €</span>
+          {% else %}
+            <span class="small text-muted">—</span>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="small text-muted mb-0">
+        No hay artículos marcados en el carro. Puedes cerrar la compra igualmente solo con el importe total o añadir extras.
+      </p>
+      {% endif %}
+    </section>
+
+    <section class="shop-panel p-4">
+      <h2 class="h6 text-uppercase text-muted fw-bold mb-2">
+        Quedarán pendientes para la próxima compra
+        <span class="badge bg-light text-dark border ms-1">{{ trip_data.remaining_count }}</span>
+      </h2>
+      {% if trip_data.pending_groups %}
+      <p class="small text-muted mb-3">
+        Estos artículos no se marcaron en el carro y seguirán automáticamente en la lista abierta al cerrar.
+      </p>
+      <div class="d-flex flex-wrap gap-2">
+        {% for group in trip_data.pending_groups %}
+          {% for item in group.items %}
+          <span class="badge bg-light text-dark border px-3 py-2">
+            {{ item.name }}{% if item.quantity_text %} ({{ item.quantity_text }}){% endif %}
+          </span>
+          {% endfor %}
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="small text-muted mb-0">¡No queda nada pendiente! La lista quedará limpia al cerrar.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

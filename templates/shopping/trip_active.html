@@ -1,0 +1,448 @@
+{% extends "shopping/base.html" %}
+{% block title %}Comprando en {{ active_trip.supermarket.name }} — Compra{% endblock %}
+
+{% block content %}
+<div class="trip-sticky-header p-3 mb-3">
+  <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+    <div class="d-flex align-items-center gap-2 min-w-0">
+      <span class="supermarket-dot" style="background-color: {{ active_trip.supermarket.color }};"></span>
+      <div class="text-truncate">
+        <div class="fw-bold text-truncate">{{ active_trip.supermarket.name }}</div>
+        <div class="small text-muted" style="font-size: 0.78rem;">
+          {{ active_trip.buyer_display }} · desde {{ active_trip.started_at|date:"H:i" }}
+        </div>
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+      <button type="button" class="btn btn-sm btn-shop-outline" id="wake-lock-btn" title="Evitar que se apague la pantalla">
+        <i class="bi bi-brightness-high"></i><span class="d-none d-sm-inline ms-1">Pantalla</span>
+      </button>
+      <a href="{% url 'trip_finish' %}" class="btn btn-sm btn-shop-primary">
+        <i class="bi bi-check2-circle me-1"></i>Finalizar
+      </a>
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-between align-items-center small mb-1">
+    <span class="fw-semibold" id="progress-label">
+      {{ trip_data.in_cart_count }} / {{ trip_data.total_count }} en el carro
+    </span>
+    <span class="text-muted" id="subtotal-label">
+      {% if trip_data.priced_subtotal > 0 %}
+        Anotado: {{ trip_data.priced_subtotal|floatformat:2 }} €
+      {% endif %}
+    </span>
+  </div>
+  <div class="progress" style="height: 8px;" role="progressbar" aria-label="Progreso de compra"
+       aria-valuenow="{{ trip_data.progress_pct }}" aria-valuemin="0" aria-valuemax="100">
+    <div class="progress-bar" id="progress-bar"
+         style="width: {{ trip_data.progress_pct }}%; background-color: var(--shop-accent);"></div>
+  </div>
+</div>
+
+<div id="pending-sections">
+  {% for group in trip_data.pending_groups %}
+  <section class="shop-panel p-3 mb-3 pending-category-card" data-category="{{ group.category }}">
+    <div class="d-flex justify-content-between align-items-center pb-2 mb-1 border-bottom">
+      <h2 class="shop-category-title text-uppercase fw-bold mb-0">{{ group.category }}</h2>
+      <span class="badge shop-badge-soft category-count">{{ group.items|length }}</span>
+    </div>
+    <div class="pending-items-list">
+      {% for item in group.items %}
+      <div class="cart-touch-row"
+           data-item-id="{{ item.id }}"
+           data-category="{{ item.display_category }}"
+           data-toggle-url="{% url 'api_item_toggle' item.id %}"
+           data-price-url="{% url 'api_item_price' item.id %}"
+           data-item-name="{{ item.name }}"
+           data-item-price="{% if item.price is not None %}{{ item.price|floatformat:2 }}{% endif %}">
+        <button type="button" class="cart-toggle-btn" aria-pressed="false">
+          <span class="cart-check-circle"><i class="bi bi-check-lg d-none"></i></span>
+          <span class="flex-grow-1">
+            <span class="d-block fw-semibold cart-item-title">{{ item.name }}</span>
+            {% if item.quantity_text or item.notes %}
+            <span class="d-block small text-muted">
+              {% if item.quantity_text %}<strong>{{ item.quantity_text }}</strong>{% endif %}
+              {% if item.quantity_text and item.notes %} · {% endif %}
+              {% if item.notes %}{{ item.notes }}{% endif %}
+            </span>
+            {% endif %}
+          </span>
+        </button>
+        <button type="button"
+                class="cart-price-btn {% if item.price is not None %}has-price{% endif %}"
+                aria-label="Anotar precio de {{ item.name }}">
+          {% if item.price is not None %}{{ item.price|floatformat:2 }} €{% else %}€{% endif %}
+        </button>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% empty %}
+  <div class="shop-panel p-4 text-center mb-3" id="all-done-empty">
+    <div class="fs-2 mb-1" style="color: var(--shop-accent);"><i class="bi bi-check-circle-fill"></i></div>
+    <p class="fw-semibold mb-1">¡Todo marcado en el carro!</p>
+    <p class="small text-muted mb-0">Puedes añadir extras con el botón inferior o pulsar Finalizar.</p>
+  </div>
+  {% endfor %}
+</div>
+
+<section class="shop-panel p-3 mb-3" aria-label="Artículos ya en el carro">
+  <button class="btn w-100 d-flex justify-content-between align-items-center p-0 border-0 text-start"
+          type="button" data-bs-toggle="collapse" data-bs-target="#inCartCollapse"
+          aria-expanded="true" aria-controls="inCartCollapse">
+    <span class="shop-category-title text-uppercase fw-bold">
+      <i class="bi bi-cart-check me-1"></i>En el carro
+    </span>
+    <span class="d-flex align-items-center gap-2">
+      <span class="badge shop-badge-soft" id="in-cart-badge">{{ trip_data.in_cart_count }}</span>
+      <i class="bi bi-chevron-down text-muted"></i>
+    </span>
+  </button>
+
+  <div class="collapse show mt-2" id="inCartCollapse">
+    <div id="in-cart-list">
+      {% for item in trip_data.in_cart_items %}
+      <div class="cart-touch-row is-checked"
+           data-item-id="{{ item.id }}"
+           data-category="{{ item.display_category }}"
+           data-toggle-url="{% url 'api_item_toggle' item.id %}"
+           data-price-url="{% url 'api_item_price' item.id %}"
+           data-item-name="{{ item.name }}"
+           data-item-price="{% if item.price is not None %}{{ item.price|floatformat:2 }}{% endif %}">
+        <button type="button" class="cart-toggle-btn" aria-pressed="true">
+          <span class="cart-check-circle"><i class="bi bi-check-lg"></i></span>
+          <span class="flex-grow-1">
+            <span class="d-flex flex-wrap align-items-center gap-1">
+              <span class="fw-semibold cart-item-title">{{ item.name }}</span>
+              {% if item.is_extra %}
+                <span class="badge bg-warning-subtle text-warning-emphasis border">Extra</span>
+              {% endif %}
+            </span>
+            {% if item.quantity_text or item.notes %}
+            <span class="d-block small text-muted">
+              {% if item.quantity_text %}<strong>{{ item.quantity_text }}</strong>{% endif %}
+              {% if item.quantity_text and item.notes %} · {% endif %}
+              {% if item.notes %}{{ item.notes }}{% endif %}
+            </span>
+            {% endif %}
+          </span>
+        </button>
+        <button type="button"
+                class="cart-price-btn {% if item.price is not None %}has-price{% endif %}"
+                aria-label="Anotar precio de {{ item.name }}">
+          {% if item.price is not None %}{{ item.price|floatformat:2 }} €{% else %}€{% endif %}
+        </button>
+      </div>
+      {% empty %}
+      <p class="small text-muted mb-0 py-2" id="in-cart-empty">
+        Toca cualquier artículo de arriba cuando lo eches al carro.
+      </p>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+  <a href="{% url 'shopping_home' %}" class="btn btn-sm btn-shop-outline">
+    <i class="bi bi-arrow-left me-1"></i>Ver lista completa
+  </a>
+  <form method="post" action="{% url 'trip_cancel' %}"
+        onsubmit="return confirm('¿Cancelar esta compra? Los artículos marcados volverán a la lista pendiente.');">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-sm btn-outline-danger" style="min-height: 36px;">
+      Cancelar compra
+    </button>
+  </form>
+</div>
+
+<div class="trip-mobile-spacer"></div>
+
+<button type="button" class="btn btn-shop-primary trip-fab-extra" data-bs-toggle="modal" data-bs-target="#extraItemModal">
+  <i class="bi bi-plus-lg me-1"></i>Añadir extra
+</button>
+
+<!-- Modal añadir producto extra -->
+<div class="modal fade" id="extraItemModal" tabindex="-1" aria-labelledby="extraItemModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4">
+      <form method="post" action="{% url 'trip_add_extra' %}">
+        {% csrf_token %}
+        {{ extra_form.food_id }}
+        <div class="modal-header border-0 pb-0">
+          <h2 class="modal-title h5 fw-bold" id="extraItemModalLabel">Añadir producto extra al carro</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted mb-3">
+            Se marcará como comprado fuera de la lista previa y quedará ya echado en el carro.
+          </p>
+          <div class="mb-3">
+            <label for="{{ extra_form.name.id_for_label }}" class="form-label small fw-semibold">Producto</label>
+            {{ extra_form.name }}
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label for="{{ extra_form.quantity_text.id_for_label }}" class="form-label small fw-semibold">Cantidad</label>
+              {{ extra_form.quantity_text }}
+            </div>
+            <div class="col-6">
+              <label for="{{ extra_form.price.id_for_label }}" class="form-label small fw-semibold">Precio (€, opc.)</label>
+              {{ extra_form.price }}
+            </div>
+          </div>
+          <div class="mb-1">
+            <label for="{{ extra_form.category_name.id_for_label }}" class="form-label small fw-semibold">Categoría</label>
+            {{ extra_form.category_name }}
+            <datalist id="shopping-categories">
+              {% for cat in available_categories %}
+              <option value="{{ cat }}"></option>
+              {% endfor %}
+            </datalist>
+          </div>
+        </div>
+        <div class="modal-footer border-0 pt-0">
+          <button type="button" class="btn btn-shop-outline" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-shop-primary">
+            <i class="bi bi-cart-plus me-1"></i>Añadir al carro
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal precio opcional por línea -->
+<div class="modal fade" id="itemPriceModal" tabindex="-1" aria-labelledby="itemPriceModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content rounded-4">
+      <form id="item-price-form">
+        <div class="modal-header border-0 pb-0">
+          <h2 class="modal-title h6 fw-bold" id="itemPriceModalLabel">Precio opcional</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          <div class="small text-muted mb-2" id="price-modal-item-name"></div>
+          <div class="input-group">
+            <input type="text" inputmode="decimal" class="form-control form-control-lg" id="price-modal-input" placeholder="0,00" autocomplete="off">
+            <span class="input-group-text">€</span>
+          </div>
+          <div class="invalid-feedback d-block small" id="price-modal-error"></div>
+        </div>
+        <div class="modal-footer border-0 pt-0 d-flex justify-content-between">
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="price-modal-clear">Borrar</button>
+          <button type="submit" class="btn btn-sm btn-shop-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+  function getCookie(name) {
+    const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+    return match ? decodeURIComponent(match[2]) : '';
+  }
+  const csrfToken = getCookie('csrftoken');
+
+  const progressLabel = document.getElementById('progress-label');
+  const progressBar = document.getElementById('progress-bar');
+  const subtotalLabel = document.getElementById('subtotal-label');
+  const inCartBadge = document.getElementById('in-cart-badge');
+  const inCartList = document.getElementById('in-cart-list');
+  const pendingSections = document.getElementById('pending-sections');
+
+  function updateStats(stats) {
+    if (!stats) return;
+    if (stats.total_count !== undefined) {
+      progressLabel.textContent = `${stats.in_cart_count} / ${stats.total_count} en el carro`;
+      progressBar.style.width = `${stats.progress_pct}%`;
+      inCartBadge.textContent = String(stats.in_cart_count);
+    }
+    if (stats.priced_subtotal !== undefined) {
+      const val = parseFloat(stats.priced_subtotal);
+      subtotalLabel.textContent = val > 0 ? `Anotado: ${val.toFixed(2).replace('.', ',')} €` : '';
+    }
+  }
+
+  function ensureCategoryCard(category) {
+    let card = pendingSections.querySelector(`.pending-category-card[data-category="${CSS.escape(category)}"]`);
+    if (card) return card;
+    const emptyEl = document.getElementById('all-done-empty');
+    if (emptyEl) emptyEl.remove();
+
+    card = document.createElement('section');
+    card.className = 'shop-panel p-3 mb-3 pending-category-card';
+    card.dataset.category = category;
+    card.innerHTML = `
+      <div class="d-flex justify-content-between align-items-center pb-2 mb-1 border-bottom">
+        <h2 class="shop-category-title text-uppercase fw-bold mb-0"></h2>
+        <span class="badge shop-badge-soft category-count">0</span>
+      </div>
+      <div class="pending-items-list"></div>
+    `;
+    card.querySelector('h2').textContent = category;
+    pendingSections.appendChild(card);
+    return card;
+  }
+
+  function refreshCategoryCounts() {
+    pendingSections.querySelectorAll('.pending-category-card').forEach(card => {
+      const count = card.querySelectorAll('.cart-touch-row').length;
+      if (count === 0) {
+        card.remove();
+      } else {
+        card.querySelector('.category-count').textContent = String(count);
+      }
+    });
+    const inCartEmpty = document.getElementById('in-cart-empty');
+    const inCartRows = inCartList.querySelectorAll('.cart-touch-row').length;
+    if (inCartRows > 0 && inCartEmpty) {
+      inCartEmpty.remove();
+    }
+  }
+
+  async function handleToggle(row) {
+    const currentlyChecked = row.classList.contains('is-checked');
+    const nextState = !currentlyChecked;
+    const url = row.dataset.toggleUrl;
+
+    try {
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken,
+        },
+        body: JSON.stringify({ in_cart: nextState }),
+      });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      if (!data.success) return;
+
+      const checkIcon = row.querySelector('.cart-check-circle i');
+      const toggleBtn = row.querySelector('.cart-toggle-btn');
+
+      if (data.item.is_in_cart) {
+        row.classList.add('is-checked');
+        toggleBtn.setAttribute('aria-pressed', 'true');
+        checkIcon.classList.remove('d-none');
+        inCartList.prepend(row);
+      } else {
+        row.classList.remove('is-checked');
+        toggleBtn.setAttribute('aria-pressed', 'false');
+        checkIcon.classList.add('d-none');
+        const card = ensureCategoryCard(row.dataset.category || 'Otros');
+        card.querySelector('.pending-items-list').appendChild(row);
+      }
+      refreshCategoryCounts();
+      updateStats(data.stats);
+    } catch (err) {
+      // Sin cambios visuales si falla la red
+    }
+  }
+
+  // Modal de precio opcional
+  const priceModalEl = document.getElementById('itemPriceModal');
+  const priceModal = priceModalEl ? new bootstrap.Modal(priceModalEl) : null;
+  const priceForm = document.getElementById('item-price-form');
+  const priceInput = document.getElementById('price-modal-input');
+  const priceNameEl = document.getElementById('price-modal-item-name');
+  const priceErrorEl = document.getElementById('price-modal-error');
+  const priceClearBtn = document.getElementById('price-modal-clear');
+  let activePriceRow = null;
+
+  function openPriceModal(row) {
+    activePriceRow = row;
+    priceNameEl.textContent = row.dataset.itemName || '';
+    priceInput.value = (row.dataset.itemPrice || '').replace('.', ',');
+    priceErrorEl.textContent = '';
+    priceModal.show();
+    setTimeout(() => priceInput.focus(), 200);
+  }
+
+  async function savePrice(value) {
+    if (!activePriceRow) return;
+    priceErrorEl.textContent = '';
+    try {
+      const resp = await fetch(activePriceRow.dataset.priceUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken,
+        },
+        body: JSON.stringify({ price: value }),
+      });
+      const data = await resp.json();
+      if (!resp.ok || !data.success) {
+        priceErrorEl.textContent = data.error || 'Precio no válido.';
+        return;
+      }
+      const btn = activePriceRow.querySelector('.cart-price-btn');
+      activePriceRow.dataset.itemPrice = data.item.price || '';
+      if (data.item.price) {
+        btn.textContent = `${data.item.price.replace('.', ',')} €`;
+        btn.classList.add('has-price');
+      } else {
+        btn.textContent = '€';
+        btn.classList.remove('has-price');
+      }
+      updateStats(data.stats);
+      priceModal.hide();
+    } catch (err) {
+      priceErrorEl.textContent = 'Error de conexión al guardar el precio.';
+    }
+  }
+
+  priceForm?.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    savePrice(priceInput.value);
+  });
+  priceClearBtn?.addEventListener('click', () => savePrice(''));
+
+  document.addEventListener('click', (ev) => {
+    const toggleBtn = ev.target.closest('.cart-toggle-btn');
+    if (toggleBtn) {
+      const row = toggleBtn.closest('.cart-touch-row');
+      if (row) handleToggle(row);
+      return;
+    }
+    const priceBtn = ev.target.closest('.cart-price-btn');
+    if (priceBtn) {
+      const row = priceBtn.closest('.cart-touch-row');
+      if (row) openPriceModal(row);
+    }
+  });
+
+  // Wake Lock API opcional para mantener la pantalla encendida en el súper
+  const wakeBtn = document.getElementById('wake-lock-btn');
+  let wakeLock = null;
+  if (wakeBtn && 'wakeLock' in navigator) {
+    wakeBtn.addEventListener('click', async () => {
+      try {
+        if (wakeLock) {
+          await wakeLock.release();
+          wakeLock = null;
+          wakeBtn.classList.remove('btn-shop-primary');
+          wakeBtn.classList.add('btn-shop-outline');
+        } else {
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeBtn.classList.remove('btn-shop-outline');
+          wakeBtn.classList.add('btn-shop-primary');
+          wakeLock.addEventListener('release', () => {
+            wakeLock = null;
+            wakeBtn.classList.remove('btn-shop-primary');
+            wakeBtn.classList.add('btn-shop-outline');
+          });
+        }
+      } catch (e) {}
+    });
+  } else if (wakeBtn) {
+    wakeBtn.classList.add('d-none');
+  }
+})();
+</script>
+{% endblock %}

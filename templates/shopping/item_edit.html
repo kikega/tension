@@ -1,0 +1,46 @@
+{% extends "shopping/base.html" %}
+{% block title %}Editar {{ item.name }} — Compra{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <div class="shop-panel p-4">
+      <h1 class="h4 fw-bold mb-3">Editar artículo</h1>
+      <form method="post">
+        {% csrf_token %}
+        {{ form.food_id }}
+        <div class="mb-3">
+          <label for="{{ form.name.id_for_label }}" class="form-label small fw-semibold">Artículo</label>
+          {{ form.name }}
+          {% if form.name.errors %}
+            <div class="invalid-feedback d-block">{{ form.name.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-sm-6">
+            <label for="{{ form.category_name.id_for_label }}" class="form-label small fw-semibold">Categoría</label>
+            {{ form.category_name }}
+            <datalist id="shopping-categories">
+              {% for cat in available_categories %}
+              <option value="{{ cat }}"></option>
+              {% endfor %}
+            </datalist>
+          </div>
+          <div class="col-sm-6">
+            <label for="{{ form.quantity_text.id_for_label }}" class="form-label small fw-semibold">Cantidad</label>
+            {{ form.quantity_text }}
+          </div>
+        </div>
+        <div class="mb-4">
+          <label for="{{ form.notes.id_for_label }}" class="form-label small fw-semibold">Notas</label>
+          {{ form.notes }}
+        </div>
+        <div class="d-flex justify-content-between gap-2">
+          <a href="{% url 'shopping_home' %}" class="btn btn-shop-outline">Cancelar</a>
+          <button type="submit" class="btn btn-shop-primary">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

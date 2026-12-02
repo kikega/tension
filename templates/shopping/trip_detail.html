@@ -1,0 +1,109 @@
+{% extends "shopping/base.html" %}
+{% block title %}Ticket {{ trip.supermarket.name }} ({{ trip.completed_at|date:"d/m/Y" }}) — Compra{% endblock %}
+
+{% block content %}
+<header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <div class="d-flex align-items-center gap-2 mb-1">
+      <span class="supermarket-dot" style="background-color: {{ trip.supermarket.color }};"></span>
+      <h1 class="h3 fw-bold mb-0">{{ trip.supermarket.name }}</h1>
+    </div>
+    <p class="text-muted small mb-0">
+      Comprado por <strong>{{ trip.buyer_display }}</strong> ·
+      {{ trip.completed_at|date:"d/m/Y H:i" }}
+    </p>
+  </div>
+  <a href="{% url 'shopping_dashboard' %}" class="btn btn-sm btn-shop-outline">
+    <i class="bi bi-arrow-left me-1"></i>Volver al dashboard
+  </a>
+</header>
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <section class="shop-panel p-4 mb-4">
+      <div class="kpi-label mb-1">Importe total pagado</div>
+      <div class="kpi-value mb-3">{{ trip.total_amount|floatformat:2 }} €</div>
+
+      <dl class="row small mb-0">
+        <dt class="col-6 text-muted">Artículos totales</dt>
+        <dd class="col-6 text-end fw-semibold">{{ items|length }}</dd>
+
+        <dt class="col-6 text-muted">De la lista</dt>
+        <dd class="col-6 text-end">{{ list_items|length }}</dd>
+
+        <dt class="col-6 text-muted">Extras fuera de lista</dt>
+        <dd class="col-6 text-end">{{ extra_items|length }}</dd>
+
+        {% if priced_count %}
+        <dt class="col-6 text-muted">Suma precios anotados</dt>
+        <dd class="col-6 text-end">{{ priced_subtotal|floatformat:2 }} € ({{ priced_count }})</dd>
+        {% endif %}
+      </dl>
+
+      {% if trip.notes %}
+      <hr>
+      <div class="small">
+        <div class="fw-semibold text-muted mb-1">Notas</div>
+        <p class="mb-0">{{ trip.notes }}</p>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="col-lg-8">
+    <section class="shop-panel p-4 mb-4">
+      <h2 class="h6 text-uppercase text-muted fw-bold mb-3">
+        Artículos de la lista <span class="badge shop-badge-soft ms-1">{{ list_items|length }}</span>
+      </h2>
+      {% if list_items %}
+      <ul class="list-group list-group-flush">
+        {% for item in list_items %}
+        <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+          <div>
+            <span class="fw-semibold">{{ item.name }}</span>
+            {% if item.quantity_text %}
+              <span class="badge shop-badge-soft ms-1">{{ item.quantity_text }}</span>
+            {% endif %}
+            <span class="d-block small text-muted">{{ item.display_category }}</span>
+          </div>
+          {% if item.price is not None %}
+            <span class="fw-semibold text-nowrap">{{ item.price|floatformat:2 }} €</span>
+          {% else %}
+            <span class="small text-muted">—</span>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="small text-muted mb-0">Ningún artículo de lista registrado en esta compra.</p>
+      {% endif %}
+    </section>
+
+    {% if extra_items %}
+    <section class="shop-panel p-4">
+      <h2 class="h6 text-uppercase text-muted fw-bold mb-3">
+        Extras comprados fuera de lista <span class="badge bg-warning-subtle text-warning-emphasis border ms-1">{{ extra_items|length }}</span>
+      </h2>
+      <ul class="list-group list-group-flush">
+        {% for item in extra_items %}
+        <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+          <div>
+            <span class="fw-semibold">{{ item.name }}</span>
+            {% if item.quantity_text %}
+              <span class="badge shop-badge-soft ms-1">{{ item.quantity_text }}</span>
+            {% endif %}
+            <span class="d-block small text-muted">{{ item.display_category }}</span>
+          </div>
+          {% if item.price is not None %}
+            <span class="fw-semibold text-nowrap">{{ item.price|floatformat:2 }} €</span>
+          {% else %}
+            <span class="small text-muted">—</span>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

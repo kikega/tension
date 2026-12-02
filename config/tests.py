@@ -4,7 +4,15 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
-HOSTS = ["tension.egalvez.es", "recetas.egalvez.es", "recetas.localhost", "localhost", "testserver"]
+HOSTS = [
+    "tension.egalvez.es",
+    "recetas.egalvez.es",
+    "recetas.localhost",
+    "compra.egalvez.es",
+    "compra.localhost",
+    "localhost",
+    "testserver",
+]
 User = get_user_model()
 
 
@@ -73,6 +81,42 @@ class HostRoutingTests(TestCase):
     def test_host_no_mapeado_usa_root_urlconf(self):
         response = self.client.get("/accounts/login/", HTTP_HOST="testserver")
         self.assertEqual(response.status_code, 200)
+
+    def test_compra_host_anonimo_redirige_a_login_propio(self):
+        response = self.client.get("/", HTTP_HOST="compra.egalvez.es")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/accounts/login/", response["Location"])
+
+        login_resp = self.client.get("/accounts/login/", HTTP_HOST="compra.egalvez.es")
+        self.assertEqual(login_resp.status_code, 200)
+        self.assertTemplateUsed(login_resp, "shopping/login.html")
+
+    def test_compra_host_autenticado_sin_hogar_redirige_a_setup(self):
+        self.client.force_login(self.user)
+        response = self.client.get("/", HTTP_HOST="compra.egalvez.es")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/hogar/configurar/")
+
+    def test_compra_host_con_puerto_local(self):
+        self.client.force_login(self.user)
+        response = self.client.get("/hogar/configurar/", HTTP_HOST="compra.localhost:8000")
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "shopping/household_setup.html")
+
+    def test_compra_robots_y_manifest(self):
+        robots = self.client.get("/robots.txt", HTTP_HOST="compra.egalvez.es")
+        self.assertEqual(robots.status_code, 200)
+        self.assertEqual(robots["Content-Type"], "text/plain")
+        self.assertContains(robots, "Disallow: /")
+
+        manifest = self.client.get("/manifest.webmanifest", HTTP_HOST="compra.egalvez.es")
+        self.assertEqual(manifest.status_code, 200)
+        self.assertEqual(manifest["Content-Type"], "application/manifest+json")
+        self.assertContains(manifest, "Compra")
+
+    def test_compra_no_expone_rutas_de_tension_ni_recetas(self):
+        self.assertEqual(self.client.get("/nutrition/foods/", HTTP_HOST="compra.egalvez.es").status_code, 404)
+        self.assertEqual(self.client.get("/que-cocino/", HTTP_HOST="compra.egalvez.es").status_code, 404)
 
 
 class MediaSettingsTests(TestCase):

@@ -413,78 +413,22 @@ class RecipeCompareView(LoginRequiredMixin, TemplateView):
         return context
 
 
-class ShoppingListView(LoginRequiredMixin, TemplateView):
-    """Lista de la compra agregada por categoría a partir de varias recetas (o del plan semanal)."""
-    template_name = "recipes/shopping_list.html"
+class ShoppingListView(View):
+    """Redirección 301 desde la antigua /lista-compra/ de recetas al subdominio compra.egalvez.es."""
 
-    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
-        context = super().get_context_data(**kwargs)
-        visible_recipes = Recipe.objects.visible_for(self.request.user).order_by("name")
-        context["available_recipes"] = visible_recipes
+    def get(self, request, *args: Any, **kwargs: Any):
+        from django.http import HttpResponsePermanentRedirect
 
-        selected_ids: List[int] = []
-        for raw in self.request.GET.getlist("r"):
-            if raw.isdigit():
-                val = int(raw)
-                if val not in selected_ids:
-                    selected_ids.append(val)
-        context["selected_ids"] = selected_ids
+        from core.sites import build_site_url
 
-        selected_recipes = []
-        # Acumulador por food_id
-        aggregated: Dict[int, Dict[str, Any]] = {}
-        if selected_ids:
-            recipes_qs = (
-                visible_recipes.filter(pk__in=selected_ids)
-                .prefetch_related("ingredients__food__category")
-            )
-            by_id = {r.id: r for r in recipes_qs}
-            for rid in selected_ids:
-                recipe = by_id.get(rid)
-                if recipe is None:
-                    continue
-                base_servings = max(1, int(recipe.servings or 1))
-                raw_target = (self.request.GET.get(f"s_{rid}") or "").strip()
-                try:
-                    target_servings = max(1, int(raw_target)) if raw_target else base_servings
-                except ValueError:
-                    target_servings = base_servings
-                scale = target_servings / float(base_servings)
-
-                selected_recipes.append({
-                    "recipe": recipe,
-                    "target_servings": target_servings,
-                })
-
-                for ing in recipe.ingredients.all():
-                    food = ing.food
-                    grams = float(ing.quantity_g) * scale
-                    if food.id not in aggregated:
-                        aggregated[food.id] = {
-                            "food": food,
-                            "category": food.category.name if food.category else "Otros",
-                            "total_g": 0.0,
-                            "recipes": [],
-                        }
-                    aggregated[food.id]["total_g"] += grams
-                    if recipe.name not in aggregated[food.id]["recipes"]:
-                        aggregated[food.id]["recipes"].append(recipe.name)
-
-        # Agrupar por categoría ordenada alfabéticamente ("Otros" al final)
-        grouped_map: Dict[str, List[Dict[str, Any]]] = {}
-        for item in aggregated.values():
-            item["total_g"] = round(item["total_g"], 1)
-            grouped_map.setdefault(item["category"], []).append(item)
-
-        grouped_items = []
-        for cat_name in sorted(grouped_map.keys(), key=lambda c: (c == "Otros", c.lower())):
-            items_sorted = sorted(grouped_map[cat_name], key=lambda x: x["food"].name.lower())
-            grouped_items.append({"category": cat_name, "items": items_sorted})
-
-        context["selected_recipes"] = selected_recipes
-        context["grouped_items"] = grouped_items
-        context["total_items_count"] = len(aggregated)
-        return context
+        query = request.META.get("QUERY_STRING", "")
+        if request.GET.getlist("r"):
+            target = build_site_url("compra", "import_from_recipes", request=request)
+        else:
+            target = build_site_url("compra", "shopping_home", request=request)
+        if query:
+            target = f"{target}?{query}"
+        return HttpResponsePermanentRedirect(target)
 
 
 class RecipeCookModeView(LoginRequiredMixin, DetailView):

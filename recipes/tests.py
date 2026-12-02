@@ -790,38 +790,21 @@ class TestPhase8TensionIntegration:
         assert priv_resp.status_code == 200
         assert priv_resp.context["prefilled_recipe"] is None
 
-    def test_shopping_list_aggregates_and_scales_by_category(self, client, settings):
-        from nutrition.models import FoodCategory
-
-        settings.ALLOWED_HOSTS = ["recetas.egalvez.es", "testserver"]
-        user = User.objects.create_user(email="shop@example.com", password="password123")
-        cat_veg = FoodCategory.objects.create(name="Verduras")
-        cat_meat = FoodCategory.objects.create(name="Carnes")
-
-        tomato = Food.objects.create(name="Tomate", category=cat_veg, energy_kcal=Decimal("20"))
-        chicken = Food.objects.create(name="Pollo", category=cat_meat, energy_kcal=Decimal("165"))
-        oil = Food.objects.create(name="Aceite oliva", category=None, energy_kcal=Decimal("884"))
-
-        r1 = Recipe.objects.create(user=user, name="Pollo con tomate", servings=2)
-        RecipeIngredient.objects.create(recipe=r1, food=chicken, quantity_g=Decimal("300"))
-        RecipeIngredient.objects.create(recipe=r1, food=tomato, quantity_g=Decimal("200"))
-        RecipeIngredient.objects.create(recipe=r1, food=oil, quantity_g=Decimal("20"))
-
-        r2 = Recipe.objects.create(user=user, name="Ensalada de tomate", servings=1)
-        RecipeIngredient.objects.create(recipe=r2, food=tomato, quantity_g=Decimal("150"))
-
-        client.force_login(user)
+    def test_shopping_list_redirects_301_to_compra_subdomain(self, client, settings):
+        settings.ALLOWED_HOSTS = ["recetas.egalvez.es", "compra.egalvez.es", "testserver"]
         url = reverse("shopping_list", urlconf="config.urls_recetas")
-        # Escalamos r1 de 2 a 4 raciones (x2) -> pollo 600g, tomate 400g + 150g = 550g, aceite 40g
-        resp = client.get(f"{url}?r={r1.pk}&r={r2.pk}&s_{r1.pk}=4", HTTP_HOST="recetas.egalvez.es")
-        assert resp.status_code == 200
-        grouped = resp.context["grouped_items"]
-        assert [g["category"] for g in grouped] == ["Carnes", "Verduras", "Otros"]
 
-        totals = {item["food"].name: item["total_g"] for g in grouped for item in g["items"]}
-        assert totals["Pollo"] == pytest.approx(600.0)
-        assert totals["Tomate"] == pytest.approx(550.0)
-        assert totals["Aceite oliva"] == pytest.approx(40.0)
+        resp_empty = client.get(url, HTTP_HOST="recetas.egalvez.es", secure=True)
+        assert resp_empty.status_code == 301
+        assert resp_empty["Location"] == "https://compra.egalvez.es/"
+
+        resp_with_params = client.get(
+            f"{url}?r=10&r=20&s_10=4",
+            HTTP_HOST="recetas.egalvez.es",
+            secure=True,
+        )
+        assert resp_with_params.status_code == 301
+        assert resp_with_params["Location"] == "https://compra.egalvez.es/importar-recetas/?r=10&r=20&s_10=4"
 
     def test_meal_planner_prioritizes_dash_recipes_and_exposes_planned_ids(self):
         from tracking.services.meal_planner import AdaptiveMealPlanner

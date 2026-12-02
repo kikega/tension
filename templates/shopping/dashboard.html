@@ -1,0 +1,388 @@
+{% extends "shopping/base.html" %}
+{% block title %}Dashboard de compras — {{ household.name }} · Compra{% endblock %}
+
+{% block content %}
+<header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Dashboard de compras</h1>
+    <p class="text-muted small mb-0">
+      Histórico, gasto por supermercado y comparativa de precios de <strong>{{ household.name }}</strong>.
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'shopping_home' %}" class="btn btn-sm btn-shop-outline">
+      <i class="bi bi-list-check me-1"></i>Ir a la lista
+    </a>
+    <a href="{% url 'supermarket_list' %}" class="btn btn-sm btn-shop-outline">
+      <i class="bi bi-shop me-1"></i>Supermercados
+    </a>
+  </div>
+</header>
+
+<section class="shop-panel p-3 p-md-4 mb-4" aria-label="Filtros del dashboard">
+  <form method="get" class="row g-2 g-md-3 align-items-end">
+    <div class="col-6 col-md-2">
+      <label for="f-desde" class="form-label small fw-semibold mb-1">Desde</label>
+      <input type="date" id="f-desde" name="desde" value="{{ filters.desde }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="f-hasta" class="form-label small fw-semibold mb-1">Hasta</label>
+      <input type="date" id="f-hasta" name="hasta" value="{{ filters.hasta }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="f-super" class="form-label small fw-semibold mb-1">Supermercado</label>
+      <select id="f-super" name="supermercado" class="form-select form-select-sm">
+        <option value="">Todos</option>
+        {% for sm in all_supermarkets %}
+        <option value="{{ sm.id }}" {% if filters.supermercado == sm.id %}selected{% endif %}>{{ sm.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label for="f-comprador" class="form-label small fw-semibold mb-1">Comprador</label>
+      <select id="f-comprador" name="comprador" class="form-select form-select-sm">
+        <option value="">Todos</option>
+        {% for member in household_members %}
+        <option value="{{ member.user_id }}" {% if filters.comprador == member.user_id %}selected{% endif %}>
+          {{ member.user.get_full_name|default:member.user.email }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-2">
+      <label for="f-q" class="form-label small fw-semibold mb-1">Producto</label>
+      <input type="search" id="f-q" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Ej. leche, aceite...">
+    </div>
+    <div class="col-12 col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-sm btn-shop-primary flex-grow-1">Filtrar</button>
+      {% if has_active_filters %}
+      <a href="{% url 'shopping_dashboard' %}" class="btn btn-sm btn-shop-outline" title="Limpiar filtros">
+        <i class="bi bi-x-lg"></i>
+      </a>
+      {% endif %}
+    </div>
+  </form>
+</section>
+
+<!-- KPIs -->
+<section class="row g-3 mb-4" aria-label="Resumen de métricas">
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="kpi-label mb-1">Gasto total{% if has_active_filters %} (filtrado){% endif %}</div>
+      <div class="kpi-value">{{ kpis.total_spent|floatformat:2 }} €</div>
+      <div class="small text-muted mt-1">{{ kpis.trip_count }} compra{{ kpis.trip_count|pluralize }} cerrada{{ kpis.trip_count|pluralize }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="kpi-label mb-1">Gasto este mes</div>
+      <div class="kpi-value">{{ kpis.current_month_spent|floatformat:2 }} €</div>
+      <div class="small text-muted mt-1">Mes natural en curso</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="kpi-label mb-1">Ticket medio</div>
+      <div class="kpi-value">{{ kpis.avg_ticket|floatformat:2 }} €</div>
+      <div class="small text-muted mt-1">{{ kpis.supermarkets_used }} supermercado{{ kpis.supermarkets_used|pluralize }} usado{{ kpis.supermarkets_used|pluralize }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="kpi-label mb-1">Última compra</div>
+      {% if kpis.last_trip %}
+        <div class="kpi-value fs-4">{{ kpis.last_trip.supermarket.name }}</div>
+        <div class="small text-muted mt-1">
+          {{ kpis.last_trip.total_amount|floatformat:2 }} € · {{ kpis.last_trip.completed_at|date:"d/m/Y" }}
+        </div>
+      {% else %}
+        <div class="kpi-value fs-4 text-muted">—</div>
+        <div class="small text-muted mt-1">Sin compras registradas</div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% if supermarket_stats %}
+<!-- Gráficas -->
+<section class="row g-4 mb-4" aria-label="Gráficas de gasto">
+  <div class="col-lg-6">
+    <div class="shop-panel p-4 h-100">
+      <h2 class="h6 text-uppercase text-muted fw-bold mb-3">Gasto total por supermercado (€)</h2>
+      <div class="chart-canvas-wrap">
+        <canvas id="supermarketSpendChart" aria-label="Gráfica de gasto por supermercado"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="shop-panel p-4 h-100">
+      <h2 class="h6 text-uppercase text-muted fw-bold mb-3">Evolución mensual del gasto (€)</h2>
+      <div class="chart-canvas-wrap">
+        <canvas id="monthlySpendChart" aria-label="Gráfica de evolución mensual"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Tabla comparativa por supermercado -->
+<section class="shop-panel p-4 mb-4" aria-label="Comparativa de supermercados">
+  <h2 class="h6 text-uppercase text-muted fw-bold mb-3">Comparativa de supermercados</h2>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light small text-uppercase text-muted">
+        <tr>
+          <th>Supermercado</th>
+          <th class="text-end">Compras</th>
+          <th class="text-end">Gasto total</th>
+          <th class="text-end">Cuota</th>
+          <th class="text-end">Ticket medio</th>
+          <th class="text-end">Mín / Máx</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sm in supermarket_stats %}
+        <tr>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <span class="supermarket-dot" style="background-color: {{ sm.color }};"></span>
+              <span class="fw-semibold">{{ sm.name }}</span>
+            </div>
+          </td>
+          <td class="text-end">{{ sm.trip_count }}</td>
+          <td class="text-end fw-bold">{{ sm.total_spent|floatformat:2 }} €</td>
+          <td class="text-end">
+            <span class="badge shop-badge-soft">{{ sm.share_pct }}%</span>
+          </td>
+          <td class="text-end">{{ sm.avg_ticket|floatformat:2 }} €</td>
+          <td class="text-end small text-muted">{{ sm.min_ticket|floatformat:2 }} € / {{ sm.max_ticket|floatformat:2 }} €</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<!-- Comparador de precios por producto -->
+<section class="shop-panel p-4 mb-4" aria-label="Comparador de precios por producto">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h2 class="h6 text-uppercase text-muted fw-bold mb-0">Comparador de precios por producto</h2>
+      <p class="small text-muted mb-0">
+        Basado en los precios opcionales anotados al comprar. Los productos con varios supermercados aparecen primero.
+      </p>
+    </div>
+    <span class="badge shop-badge-soft">{{ price_comparison|length }} producto{{ price_comparison|length|pluralize }}</span>
+  </div>
+
+  {% if price_comparison %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light small text-uppercase text-muted">
+        <tr>
+          <th>Producto</th>
+          <th>Más barato</th>
+          <th>Precios por supermercado</th>
+          <th class="text-end">Diferencia</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for prod in price_comparison %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ prod.name }}</div>
+            <div class="small text-muted">{{ prod.category }}</div>
+          </td>
+          <td>
+            <span class="badge price-pill-best px-2 py-1 d-inline-flex align-items-center gap-1">
+              <span class="supermarket-dot" style="background-color: {{ prod.cheapest.supermarket_color }}; width: 0.6rem; height: 0.6rem;"></span>
+              {{ prod.cheapest.supermarket_name }} · {{ prod.cheapest.last_price|floatformat:2 }} €
+            </span>
+          </td>
+          <td>
+            <div class="d-flex flex-wrap gap-2">
+              {% for sm in prod.supermarkets %}
+              <span class="badge bg-light text-dark border fw-normal px-2 py-1">
+                <strong>{{ sm.supermarket_name }}:</strong> {{ sm.last_price|floatformat:2 }} €
+                {% if sm.samples > 1 %}
+                  <span class="text-muted">(med. {{ sm.avg_price|floatformat:2 }} €, {{ sm.samples }}x)</span>
+                {% endif %}
+              </span>
+              {% endfor %}
+            </div>
+          </td>
+          <td class="text-end">
+            {% if prod.supermarkets_count > 1 and prod.savings > 0 %}
+              <span class="fw-semibold text-success">−{{ prod.savings|floatformat:2 }} €</span>
+            {% else %}
+              <span class="text-muted small">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="small text-muted mb-0">
+    Todavía no hay precios individuales anotados{% if filters.q %} para «{{ filters.q }}»{% endif %}.
+    Al marcar artículos en el Modo Súper, pulsa el botón <strong>€</strong> para ir construyendo tu comparativa.
+  </p>
+  {% endif %}
+</section>
+
+<!-- Histórico de compras -->
+<section class="shop-panel p-4" aria-label="Histórico de compras realizadas">
+  <h2 class="h6 text-uppercase text-muted fw-bold mb-3">Histórico de compras realizadas</h2>
+  {% if trips_page.object_list %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light small text-uppercase text-muted">
+        <tr>
+          <th>Fecha</th>
+          <th>Supermercado</th>
+          <th>Comprador</th>
+          <th class="text-end">Artículos</th>
+          <th class="text-end">Importe</th>
+          <th class="text-end">Detalle</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for trip in trips_page %}
+        <tr>
+          <td class="text-nowrap">
+            <div class="fw-semibold">{{ trip.completed_at|date:"d/m/Y" }}</div>
+            <div class="small text-muted">{{ trip.completed_at|date:"H:i" }}</div>
+          </td>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <span class="supermarket-dot" style="background-color: {{ trip.supermarket.color }};"></span>
+              <span class="fw-semibold">{{ trip.supermarket.name }}</span>
+            </div>
+          </td>
+          <td>{{ trip.buyer_display }}</td>
+          <td class="text-end">{{ trip.items_count }}</td>
+          <td class="text-end fw-bold text-nowrap">{{ trip.total_amount|floatformat:2 }} €</td>
+          <td class="text-end">
+            <a href="{% url 'trip_detail' trip.pk %}" class="btn btn-sm btn-shop-outline">
+              Ver ticket
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if trips_page.has_other_pages %}
+  <nav class="mt-3" aria-label="Paginación de compras">
+    <ul class="pagination pagination-sm justify-content-end mb-0">
+      {% if trips_page.has_previous %}
+      <li class="page-item">
+        <a class="page-link" href="?page={{ trips_page.previous_page_number }}&desde={{ filters.desde }}&hasta={{ filters.hasta }}&supermercado={{ filters.supermercado|default:'' }}&comprador={{ filters.comprador|default:'' }}&q={{ filters.q|urlencode }}">Anterior</a>
+      </li>
+      {% endif %}
+      <li class="page-item disabled">
+        <span class="page-link">Página {{ trips_page.number }} de {{ trips_page.paginator.num_pages }}</span>
+      </li>
+      {% if trips_page.has_next %}
+      <li class="page-item">
+        <a class="page-link" href="?page={{ trips_page.next_page_number }}&desde={{ filters.desde }}&hasta={{ filters.hasta }}&supermercado={{ filters.supermercado|default:'' }}&comprador={{ filters.comprador|default:'' }}&q={{ filters.q|urlencode }}">Siguiente</a>
+      </li>
+      {% endif %}
+    </ul>
+  </nav>
+  {% endif %}
+  {% else %}
+  <p class="small text-muted mb-0">
+    No hay compras cerradas que coincidan con los filtros actuales.
+  </p>
+  {% endif %}
+</section>
+
+{{ chart_data|json_script:"dashboard-chart-data" }}
+{% endblock %}
+
+{% block extra_js %}
+{% if supermarket_stats %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+<script>
+(function() {
+  const dataEl = document.getElementById('dashboard-chart-data');
+  if (!dataEl || typeof Chart === 'undefined') return;
+  const chartData = JSON.parse(dataEl.textContent);
+
+  const smCanvas = document.getElementById('supermarketSpendChart');
+  if (smCanvas && chartData.supermarkets.labels.length) {
+    new Chart(smCanvas, {
+      type: 'bar',
+      data: {
+        labels: chartData.supermarkets.labels,
+        datasets: [{
+          label: 'Gasto total (€)',
+          data: chartData.supermarkets.totals,
+          backgroundColor: chartData.supermarkets.colors,
+          borderRadius: 8,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => `${Number(ctx.parsed.y).toFixed(2)} €`
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { callback: v => `${v} €` }
+          }
+        }
+      }
+    });
+  }
+
+  const mCanvas = document.getElementById('monthlySpendChart');
+  if (mCanvas && chartData.monthly.labels.length) {
+    new Chart(mCanvas, {
+      type: 'line',
+      data: {
+        labels: chartData.monthly.labels,
+        datasets: [{
+          label: 'Gasto mensual (€)',
+          data: chartData.monthly.totals,
+          borderColor: '#0f766e',
+          backgroundColor: 'rgba(15, 118, 110, 0.12)',
+          fill: true,
+          tension: 0.25,
+          pointRadius: 4,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => `${Number(ctx.parsed.y).toFixed(2)} €`
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { callback: v => `${v} €` }
+          }
+        }
+      }
+    });
+  }
+})();
+</script>
+{% endif %}
+{% endblock %}

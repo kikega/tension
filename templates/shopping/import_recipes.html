@@ -1,0 +1,113 @@
+{% extends "shopping/base.html" %}
+{% block title %}Importar desde recetas — {{ household.name }} · Compra{% endblock %}
+
+{% block content %}
+<header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Importar ingredientes de recetas</h1>
+    <p class="text-muted small mb-0">
+      Selecciona recetas (o llega desde Recetas / Plan Semanal) para sumar sus ingredientes y añadirlos a la lista de <strong>{{ household.name }}</strong>.
+    </p>
+  </div>
+  <a href="{% url 'shopping_home' %}" class="btn btn-sm btn-shop-outline">
+    <i class="bi bi-arrow-left me-1"></i>Volver a la lista
+  </a>
+</header>
+
+<section class="shop-panel p-3 p-md-4 mb-4">
+  <form method="get" action="{% url 'import_from_recipes' %}">
+    <h2 class="h6 text-uppercase text-muted fw-bold mb-2">Recetas incluidas</h2>
+    {% if available_recipes %}
+    <div class="border rounded p-3 bg-light mb-3" style="max-height: 220px; overflow-y: auto;">
+      <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-2">
+        {% for rec in available_recipes %}
+        <div class="col">
+          <div class="form-check small">
+            <input class="form-check-input" type="checkbox" name="r" value="{{ rec.id }}"
+                   id="imp-rec-{{ rec.id }}" {% if rec.id in selected_ids %}checked{% endif %}>
+            <label class="form-check-label" for="imp-rec-{{ rec.id }}">{{ rec.name }}</label>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if selected_recipes %}
+    <div class="mb-3">
+      <span class="small text-muted d-block mb-2">Ajustar raciones a cocinar:</span>
+      <div class="d-flex flex-wrap gap-2">
+        {% for item in selected_recipes %}
+        <div class="input-group input-group-sm" style="width: auto;">
+          <span class="input-group-text bg-white">{{ item.recipe.name }}</span>
+          <input type="number" name="s_{{ item.recipe.id }}" value="{{ item.target_servings }}"
+                 min="1" max="50" class="form-control" style="width: 68px;"
+                 aria-label="Raciones de {{ item.recipe.name }}">
+          <span class="input-group-text">rac.</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="d-flex justify-content-between align-items-center">
+      <a href="{% url 'import_from_recipes' %}" class="small text-muted text-decoration-none">Limpiar selección</a>
+      <button type="submit" class="btn btn-sm btn-shop-outline">
+        <i class="bi bi-calculator me-1"></i>Calcular ingredientes
+      </button>
+    </div>
+    {% else %}
+    <p class="small text-muted mb-0">No tienes recetas disponibles todavía.</p>
+    {% endif %}
+  </form>
+</section>
+
+{% if grouped_items %}
+<form method="post" action="{% url 'import_from_recipes' %}">
+  {% csrf_token %}
+  {% for item in selected_recipes %}
+    <input type="hidden" name="r" value="{{ item.recipe.id }}">
+    <input type="hidden" name="s_{{ item.recipe.id }}" value="{{ item.target_servings }}">
+  {% endfor %}
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h2 class="h5 fw-bold mb-0">
+      Ingredientes calculados <span class="badge shop-badge-soft ms-1">{{ total_items_count }}</span>
+    </h2>
+    <button type="submit" class="btn btn-shop-primary">
+      <i class="bi bi-cart-plus me-1"></i>Añadir seleccionados a la lista
+    </button>
+  </div>
+
+  <div class="row row-cols-1 row-cols-md-2 g-3">
+    {% for grp in grouped_items %}
+    <div class="col">
+      <div class="shop-panel p-3 h-100">
+        <h3 class="shop-category-title text-uppercase fw-bold pb-2 mb-2 border-bottom">
+          {{ grp.category }}
+        </h3>
+        <ul class="list-unstyled mb-0">
+          {% for entry in grp.items %}
+          <li class="shop-item-row d-flex justify-content-between align-items-start gap-2">
+            <div class="form-check mb-0">
+              <input class="form-check-input" type="checkbox" name="food_id" value="{{ entry.food.id }}"
+                     id="imp-food-{{ entry.food.id }}" checked>
+              <label class="form-check-label" for="imp-food-{{ entry.food.id }}">
+                <span class="fw-semibold">{{ entry.food.name }}</span>
+                <span class="d-block small text-muted">{{ entry.recipes|join:", " }}</span>
+              </label>
+            </div>
+            <span class="badge shop-badge-soft">{{ entry.total_g|floatformat:0 }} g</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</form>
+{% elif selected_ids %}
+<div class="shop-panel p-4 text-center text-muted small">
+  Las recetas seleccionadas no tienen ingredientes registrados.
+</div>
+{% endif %}
+{% endblock %}

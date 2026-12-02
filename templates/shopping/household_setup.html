@@ -3,74 +3,47 @@
 
 {% block content %}
 <div class="row justify-content-center my-3 my-md-5">
-  <div class="col-lg-9">
+  <div class="col-md-8 col-lg-6">
     <div class="text-center mb-4">
       <div class="fs-1 mb-2" style="color: var(--shop-accent);">
         <i class="bi bi-house-heart"></i>
       </div>
       <h1 class="h3 fw-bold mb-1">Configura tu hogar</h1>
       <p class="text-muted mb-0">
-        Crea un hogar nuevo para compartir la lista de la compra o únete a uno existente con su código de invitación.
+        Crea tu hogar familiar para gestionar la lista de la compra y añadir al resto de miembros registrados.
       </p>
     </div>
 
-    <div class="row g-4">
-      <div class="col-md-6">
-        <div class="shop-panel p-4 h-100 d-flex flex-column">
-          <h2 class="h5 fw-bold mb-2">
-            <i class="bi bi-plus-circle me-2" style="color: var(--shop-accent);"></i>Crear un hogar nuevo
-          </h2>
-          <p class="small text-muted mb-3">
-            Se precargarán los supermercados más habituales y obtendrás un código para invitar al resto de personas de tu casa.
-          </p>
-          <form method="post" class="mt-auto">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="create">
-            {% if create_form.non_field_errors %}
-              <div class="alert alert-danger py-2 small">{{ create_form.non_field_errors }}</div>
-            {% endif %}
-            <div class="mb-3">
-              <label for="{{ create_form.name.id_for_label }}" class="form-label fw-semibold small">
-                {{ create_form.name.label }}
-              </label>
-              {{ create_form.name }}
-              {% if create_form.name.errors %}
-                <div class="invalid-feedback d-block">{{ create_form.name.errors|join:", " }}</div>
-              {% endif %}
-            </div>
-            <button type="submit" class="btn btn-shop-primary w-100">
-              <i class="bi bi-house-add me-1"></i>Crear hogar
-            </button>
-          </form>
+    <div class="shop-panel p-4 mb-3">
+      <h2 class="h5 fw-bold mb-2">
+        <i class="bi bi-plus-circle me-2" style="color: var(--shop-accent);"></i>Crear un hogar nuevo
+      </h2>
+      <p class="small text-muted mb-3">
+        Se precargarán los supermercados habituales y podrás seleccionar a los demás usuarios dados de alta desde <strong>Mi hogar</strong>.
+      </p>
+      <form method="post">
+        {% csrf_token %}
+        {% if create_form.non_field_errors %}
+          <div class="alert alert-danger py-2 small">{{ create_form.non_field_errors }}</div>
+        {% endif %}
+        <div class="mb-3">
+          <label for="{{ create_form.name.id_for_label }}" class="form-label fw-semibold small">
+            {{ create_form.name.label }}
+          </label>
+          {{ create_form.name }}
+          {% if create_form.name.errors %}
+            <div class="invalid-feedback d-block">{{ create_form.name.errors|join:", " }}</div>
+          {% endif %}
         </div>
-      </div>
+        <button type="submit" class="btn btn-shop-primary w-100">
+          <i class="bi bi-house-add me-1"></i>Crear hogar
+        </button>
+      </form>
+    </div>
 
-      <div class="col-md-6">
-        <div class="shop-panel p-4 h-100 d-flex flex-column">
-          <h2 class="h5 fw-bold mb-2">
-            <i class="bi bi-key me-2" style="color: var(--shop-accent);"></i>Unirme con código
-          </h2>
-          <p class="small text-muted mb-3">
-            Si alguien de tu hogar ya creó la lista, introduce el código de invitación que te haya compartido.
-          </p>
-          <form method="post" class="mt-auto">
-            {% csrf_token %}
-            <input type="hidden" name="action" value="join">
-            <div class="mb-3">
-              <label for="{{ join_form.invite_code.id_for_label }}" class="form-label fw-semibold small">
-                {{ join_form.invite_code.label }}
-              </label>
-              {{ join_form.invite_code }}
-              {% if join_form.invite_code.errors %}
-                <div class="invalid-feedback d-block">{{ join_form.invite_code.errors|join:", " }}</div>
-              {% endif %}
-            </div>
-            <button type="submit" class="btn btn-shop-outline w-100">
-              <i class="bi bi-box-arrow-in-right me-1"></i>Unirme al hogar
-            </button>
-          </form>
-        </div>
-      </div>
+    <div class="shop-panel p-3 text-center small text-muted">
+      <i class="bi bi-info-circle me-1"></i>
+      ¿Tu familia ya tiene un hogar creado? Pide al administrador del hogar que te añada desde la sección <strong>Hogar</strong>.
     </div>
   </div>
 </div>

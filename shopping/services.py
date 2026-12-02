@@ -4,6 +4,7 @@ from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 import unicodedata
 
+from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -55,26 +56,55 @@ def create_household_for_user(user, name: str) -> Household:
     return household
 
 
+def get_available_users_for_household():
+    """Devuelve usuarios activos dados de alta que aún no pertenecen a ningún hogar."""
+    User = get_user_model()
+    return User.objects.filter(
+        is_active=True,
+        household_membership__isnull=True,
+    ).order_by("first_name", "last_name", "email")
+
+
 @transaction.atomic
-def join_household_by_code(user, invite_code: str) -> Household:
-    """Une al usuario a un hogar existente mediante su código de invitación."""
-    if get_user_membership(user) is not None:
-        raise ValueError("Ya perteneces a un hogar.")
+def add_member_to_household(household: Household, user_to_add) -> HouseholdMembership:
+    """Añade un usuario activo sin hogar a ``household`` como miembro."""
+    if not user_to_add or not user_to_add.is_active:
+        raise ValueError("Solo se pueden añadir usuarios activos.")
+    if get_user_membership(user_to_add) is not None:
+        raise ValueError("Ese usuario ya pertenece a un hogar.")
 
-    normalized = (invite_code or "").strip().upper()
-    if not normalized:
-        raise ValueError("Introduce un código de invitación.")
-
-    household = Household.objects.filter(invite_code=normalized).first()
-    if household is None:
-        raise ValueError("El código de invitación no existe.")
-
-    HouseholdMembership.objects.create(
+    return HouseholdMembership.objects.create(
         household=household,
-        user=user,
+        user=user_to_add,
         role=HouseholdMembership.ROLE_MEMBER,
     )
-    return household
+
+
+@transaction.atomic
+def remove_member_from_household(household: Household, member_user_id: int, acting_user) -> str:
+    """Elimina a un miembro del hogar (solo permitido al administrador y no sobre sí mismo)."""
+    acting_membership = get_user_membership(acting_user)
+    if (
+        acting_membership is None
+        or acting_membership.household_id != household.id
+        or acting_membership.role != HouseholdMembership.ROLE_OWNER
+    ):
+        raise ValueError("Solo el administrador del hogar puede quitar miembros.")
+
+    if acting_user.id == member_user_id:
+        raise ValueError("Usa la opción 'Salir del hogar' para abandonar tu propia cuenta.")
+
+    target = (
+        HouseholdMembership.objects.select_related("user")
+        .filter(household=household, user_id=member_user_id)
+        .first()
+    )
+    if target is None:
+        raise ValueError("El usuario indicado no pertenece a este hogar.")
+
+    display = target.user.get_full_name().strip() or target.user.email
+    target.delete()
+    return display
 
 
 @transaction.atomic

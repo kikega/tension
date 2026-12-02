@@ -5,7 +5,7 @@
 <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
   <div>
     <h1 class="h3 fw-bold mb-1">{{ household.name }}</h1>
-    <p class="text-muted small mb-0">Gestiona los miembros y el código de invitación de tu hogar.</p>
+    <p class="text-muted small mb-0">Gestiona los miembros de la familia y los ajustes de tu hogar.</p>
   </div>
   <a href="{% url 'shopping_home' %}" class="btn btn-sm btn-shop-outline">
     <i class="bi bi-arrow-left me-1"></i>Volver a la lista
@@ -13,30 +13,39 @@
 </header>
 
 <div class="row g-4">
+  {% if is_owner %}
   <div class="col-lg-6">
     <section class="shop-panel p-4 mb-4">
-      <h2 class="h6 text-uppercase text-muted fw-bold mb-3">Código de invitación</h2>
-      <p class="small text-muted">
-        Comparte este código con las personas que vayan a compartir la lista de la compra contigo.
+      <h2 class="h6 text-uppercase text-muted fw-bold mb-2">
+        <i class="bi bi-person-plus me-1" style="color: var(--shop-accent);"></i>Añadir miembro al hogar
+      </h2>
+      <p class="small text-muted mb-3">
+        Selecciona cualquier usuario dado de alta que aún no pertenezca a otro hogar para compartir la lista de la compra.
       </p>
-      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-        <div class="invite-code-box" id="invite-code-value">{{ household.invite_code }}</div>
-        <button type="button" class="btn btn-shop-outline" id="copy-invite-btn">
-          <i class="bi bi-clipboard me-1"></i>Copiar
-        </button>
-      </div>
-      {% if is_owner %}
-      <form method="post" onsubmit="return confirm('¿Regenerar el código? El código anterior dejará de funcionar.');">
+      {% if has_available_users %}
+      <form method="post">
         {% csrf_token %}
-        <input type="hidden" name="action" value="regenerate_code">
-        <button type="submit" class="btn btn-sm btn-outline-secondary">
-          <i class="bi bi-arrow-repeat me-1"></i>Generar nuevo código
+        <input type="hidden" name="action" value="add_member">
+        <div class="mb-3">
+          <label for="{{ add_member_form.user.id_for_label }}" class="form-label small fw-semibold">
+            {{ add_member_form.user.label }}
+          </label>
+          {{ add_member_form.user }}
+          {% if add_member_form.user.errors %}
+            <div class="invalid-feedback d-block">{{ add_member_form.user.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+        <button type="submit" class="btn btn-shop-primary w-100">
+          <i class="bi bi-person-check me-1"></i>Añadir miembro
         </button>
       </form>
+      {% else %}
+      <p class="small text-muted mb-0">
+        Todos los usuarios activos dados de alta ya pertenecen a un hogar.
+      </p>
       {% endif %}
     </section>
 
-    {% if is_owner %}
     <section class="shop-panel p-4">
       <h2 class="h6 text-uppercase text-muted fw-bold mb-3">Nombre del hogar</h2>
       <form method="post">
@@ -51,17 +60,17 @@
         <button type="submit" class="btn btn-sm btn-shop-primary">Guardar nombre</button>
       </form>
     </section>
-    {% endif %}
   </div>
+  {% endif %}
 
-  <div class="col-lg-6">
+  <div class="{% if is_owner %}col-lg-6{% else %}col-lg-8 mx-auto{% endif %}">
     <section class="shop-panel p-4 mb-4">
       <h2 class="h6 text-uppercase text-muted fw-bold mb-3">
         Miembros <span class="badge shop-badge-soft ms-1">{{ members|length }}</span>
       </h2>
       <ul class="list-group list-group-flush">
         {% for member in members %}
-        <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+        <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
           <div>
             <div class="fw-semibold">
               {{ member.user.get_full_name|default:member.user.email }}
@@ -71,9 +80,21 @@
             </div>
             <div class="small text-muted">{{ member.user.email }}</div>
           </div>
-          <span class="badge {% if member.role == 'owner' %}shop-badge-soft{% else %}bg-light text-muted border{% endif %}">
-            {{ member.get_role_display }}
-          </span>
+          <div class="d-flex align-items-center gap-2">
+            <span class="badge {% if member.role == 'owner' %}shop-badge-soft{% else %}bg-light text-muted border{% endif %}">
+              {{ member.get_role_display }}
+            </span>
+            {% if is_owner and member.user != user %}
+            <form method="post" onsubmit="return confirm('¿Quitar a {{ member.user.get_full_name|default:member.user.email|escapejs }} del hogar?');">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="remove_member">
+              <input type="hidden" name="user_id" value="{{ member.user_id }}">
+              <button type="submit" class="btn btn-sm btn-outline-danger" title="Quitar del hogar" aria-label="Quitar del hogar">
+                <i class="bi bi-person-dash"></i>
+              </button>
+            </form>
+            {% endif %}
+          </div>
         </li>
         {% endfor %}
       </ul>
@@ -94,20 +115,4 @@
     </section>
   </div>
 </div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-document.getElementById('copy-invite-btn')?.addEventListener('click', async function() {
-  const code = document.getElementById('invite-code-value')?.textContent.trim();
-  if (!code || !navigator.clipboard) return;
-  try {
-    await navigator.clipboard.writeText(code);
-    this.innerHTML = '<i class="bi bi-check2 me-1"></i>Copiado';
-    setTimeout(() => {
-      this.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copiar';
-    }, 2000);
-  } catch (e) {}
-});
-</script>
 {% endblock %}

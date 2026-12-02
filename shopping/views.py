@@ -13,8 +13,8 @@ from django.views.generic import TemplateView
 from .analytics import build_dashboard_analytics, parse_iso_date
 from .forms import (
     ExtraItemForm,
+    HouseholdAddMemberForm,
     HouseholdCreateForm,
-    HouseholdJoinForm,
     HouseholdRenameForm,
     ShoppingItemForm,
     SupermarketForm,
@@ -24,6 +24,7 @@ from .forms import (
 from .models import HouseholdMembership, ShoppingItem, ShoppingTrip, Supermarket
 from .services import (
     add_extra_item,
+    add_member_to_household,
     add_shopping_item,
     aggregate_recipe_ingredients,
     cancel_trip,
@@ -36,8 +37,8 @@ from .services import (
     get_trip_mode_data,
     get_user_membership,
     import_recipes_to_household,
-    join_household_by_code,
     leave_household,
+    remove_member_from_household,
     resolve_accessible_food,
     set_item_price,
     start_trip,
@@ -534,7 +535,7 @@ class ImportFromRecipesView(HouseholdRequiredMixin, TemplateView):
 
 
 class HouseholdSetupView(LoginRequiredMixin, TemplateView):
-    """Pantalla de bienvenida para crear un hogar nuevo o unirse con código."""
+    """Pantalla de bienvenida para crear un hogar nuevo si el usuario aún no tiene uno."""
 
     template_name = "shopping/household_setup.html"
 
@@ -546,50 +547,26 @@ class HouseholdSetupView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx.setdefault("create_form", HouseholdCreateForm())
-        ctx.setdefault("join_form", HouseholdJoinForm())
         return ctx
 
     def post(self, request, *args, **kwargs):
-        action = request.POST.get("action")
-        if action == "create":
-            create_form = HouseholdCreateForm(request.POST)
-            join_form = HouseholdJoinForm()
-            if create_form.is_valid():
-                try:
-                    household = create_household_for_user(request.user, create_form.cleaned_data["name"])
-                except ValueError as exc:
-                    create_form.add_error(None, str(exc))
-                else:
-                    messages.success(
-                        request,
-                        f"Hogar «{household.name}» creado con éxito. Comparte el código {household.invite_code} para invitar a más miembros.",
-                    )
-                    return redirect("shopping_home")
-            return self.render_to_response(
-                self.get_context_data(create_form=create_form, join_form=join_form)
-            )
-
-        if action == "join":
-            create_form = HouseholdCreateForm()
-            join_form = HouseholdJoinForm(request.POST)
-            if join_form.is_valid():
-                try:
-                    household = join_household_by_code(request.user, join_form.cleaned_data["invite_code"])
-                except ValueError as exc:
-                    join_form.add_error("invite_code", str(exc))
-                else:
-                    messages.success(request, f"Te has unido al hogar «{household.name}».")
-                    return redirect("shopping_home")
-            return self.render_to_response(
-                self.get_context_data(create_form=create_form, join_form=join_form)
-            )
-
-        messages.error(request, "Acción no reconocida.")
-        return redirect("household_setup")
+        create_form = HouseholdCreateForm(request.POST)
+        if create_form.is_valid():
+            try:
+                household = create_household_for_user(request.user, create_form.cleaned_data["name"])
+            except ValueError as exc:
+                create_form.add_error(None, str(exc))
+            else:
+                messages.success(
+                    request,
+                    f"Hogar «{household.name}» creado con éxito. Ya puedes añadir miembros desde Mi hogar.",
+                )
+                return redirect("shopping_home")
+        return self.render_to_response(self.get_context_data(create_form=create_form))
 
 
 class HouseholdDetailView(HouseholdRequiredMixin, TemplateView):
-    """Gestión del hogar: miembros, código de invitación y ajustes."""
+    """Gestión del hogar: miembros (selección de usuarios dados de alta) y ajustes."""
 
     template_name = "shopping/household_detail.html"
 
@@ -598,11 +575,48 @@ class HouseholdDetailView(HouseholdRequiredMixin, TemplateView):
         ctx["members"] = self.household.memberships.select_related("user").order_by("joined_at")
         ctx["is_owner"] = self.membership.role == HouseholdMembership.ROLE_OWNER
         ctx.setdefault("rename_form", HouseholdRenameForm(instance=self.household))
+        add_member_form = ctx.setdefault("add_member_form", HouseholdAddMemberForm())
+        ctx["has_available_users"] = add_member_form.fields["user"].queryset.exists()
         return ctx
 
     def post(self, request, *args, **kwargs):
         action = request.POST.get("action")
         is_owner = self.membership.role == HouseholdMembership.ROLE_OWNER
+
+        if action == "add_member":
+            if not is_owner:
+                messages.error(request, "Solo el administrador del hogar puede añadir miembros.")
+                return redirect("household_detail")
+            form = HouseholdAddMemberForm(request.POST)
+            if form.is_valid():
+                selected_user = form.cleaned_data["user"]
+                try:
+                    add_member_to_household(self.household, selected_user)
+                except ValueError as exc:
+                    form.add_error("user", str(exc))
+                else:
+                    display = selected_user.get_full_name().strip() or selected_user.email
+                    messages.success(request, f"«{display}» añadido al hogar.")
+                    return redirect("household_detail")
+            return self.render_to_response(self.get_context_data(add_member_form=form))
+
+        if action == "remove_member":
+            if not is_owner:
+                messages.error(request, "Solo el administrador del hogar puede quitar miembros.")
+                return redirect("household_detail")
+            raw_uid = request.POST.get("user_id")
+            try:
+                member_uid = int(raw_uid)
+            except (TypeError, ValueError):
+                messages.error(request, "Usuario no válido.")
+                return redirect("household_detail")
+            try:
+                removed_display = remove_member_from_household(self.household, member_uid, request.user)
+            except ValueError as exc:
+                messages.error(request, str(exc))
+            else:
+                messages.info(request, f"«{removed_display}» ha sido quitado del hogar.")
+            return redirect("household_detail")
 
         if action == "rename":
             if not is_owner:
@@ -614,14 +628,6 @@ class HouseholdDetailView(HouseholdRequiredMixin, TemplateView):
                 messages.success(request, "Nombre del hogar actualizado.")
                 return redirect("household_detail")
             return self.render_to_response(self.get_context_data(rename_form=form))
-
-        if action == "regenerate_code":
-            if not is_owner:
-                messages.error(request, "Solo un administrador puede regenerar el código de invitación.")
-                return redirect("household_detail")
-            new_code = self.household.regenerate_invite_code()
-            messages.success(request, f"Código de invitación actualizado: {new_code}")
-            return redirect("household_detail")
 
         if action == "leave":
             household_name = self.household.name

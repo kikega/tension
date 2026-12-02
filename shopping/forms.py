@@ -1,8 +1,10 @@
 from decimal import Decimal
 
 from django import forms
+from django.contrib.auth import get_user_model
 
 from .models import Household, ShoppingItem, Supermarket
+from .services import get_available_users_for_household
 
 
 class HouseholdCreateForm(forms.Form):
@@ -19,18 +21,25 @@ class HouseholdCreateForm(forms.Form):
     )
 
 
-class HouseholdJoinForm(forms.Form):
-    invite_code = forms.CharField(
-        label="Código de invitación",
-        max_length=12,
-        widget=forms.TextInput(
-            attrs={
-                "class": "form-control text-uppercase",
-                "placeholder": "Ej. AB12CD34",
-                "autocomplete": "off",
-            }
-        ),
+class HouseholdAddMemberForm(forms.Form):
+    user = forms.ModelChoiceField(
+        label="Usuario registrado",
+        queryset=get_user_model().objects.none(),
+        empty_label="Selecciona un usuario...",
+        widget=forms.Select(attrs={"class": "form-select"}),
     )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["user"].queryset = get_available_users_for_household()
+        self.fields["user"].label_from_instance = self._format_user_label
+
+    @staticmethod
+    def _format_user_label(user) -> str:
+        full_name = user.get_full_name().strip()
+        if full_name:
+            return f"{full_name} ({user.email})"
+        return user.email
 
 
 class HouseholdRenameForm(forms.ModelForm):

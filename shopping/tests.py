@@ -21,12 +21,12 @@ from shopping.models import (
     Supermarket,
 )
 from shopping.services import (
+    add_member_to_household,
     add_shopping_item,
     create_household_for_user,
     get_active_trip,
     get_pending_items_grouped,
     get_user_household,
-    join_household_by_code,
     leave_household,
     start_trip,
 )
@@ -78,7 +78,7 @@ class HouseholdAndSupermarketTests(TestCase):
         self.client.force_login(self.user_a)
         resp = self.client.post(
             self._url("household_setup"),
-            {"action": "create", "name": "Casa Ana"},
+            {"name": "Casa Ana"},
             HTTP_HOST=COMPRA_HOST,
         )
         self.assertEqual(resp.status_code, 302)
@@ -98,35 +98,65 @@ class HouseholdAndSupermarketTests(TestCase):
         self.assertEqual(supers.status_code, 200)
         self.assertContains(supers, "Mercadona")
 
-    def test_unirse_a_hogar_con_codigo_valido_e_invalido(self):
-        household = create_household_for_user(self.user_a, "Casa Familia")
+    def test_admin_anade_y_quita_miembros_desde_usuarios_dados_de_alta(self):
+        household_a = create_household_for_user(self.user_a, "Casa Familia")
+        create_household_for_user(self.user_c, "Casa Carla")
+        inactive_user = User.objects.create_user(
+            email="inactivo@example.com",
+            password="password123",
+            first_name="Inactivo",
+            is_active=False,
+        )
 
-        self.client.force_login(self.user_b)
-        bad_resp = self.client.post(
-            self._url("household_setup"),
-            {"action": "join", "invite_code": "INVALIDO"},
+        # El administrador ve solo usuarios activos sin hogar (Bruno), no a Carla ni al inactivo
+        self.client.force_login(self.user_a)
+        detail = self.client.get(self._url("household_detail"), HTTP_HOST=COMPRA_HOST)
+        self.assertEqual(detail.status_code, 200)
+        available_ids = list(detail.context["add_member_form"].fields["user"].queryset.values_list("id", flat=True))
+        self.assertEqual(available_ids, [self.user_b.id])
+
+        # Añadir a Bruno al hogar
+        add_resp = self.client.post(
+            self._url("household_detail"),
+            {"action": "add_member", "user": str(self.user_b.id)},
             HTTP_HOST=COMPRA_HOST,
         )
-        self.assertEqual(bad_resp.status_code, 200)
-        self.assertContains(bad_resp, "El código de invitación no existe.")
+        self.assertEqual(add_resp.status_code, 302)
+        self.assertEqual(get_user_household(self.user_b), household_a)
+        self.assertEqual(self.user_b.household_membership.role, HouseholdMembership.ROLE_MEMBER)
+
+        # No puede añadir un usuario que ya pertenece a otro hogar ni a un usuario inactivo
+        for forbidden_user in (self.user_c, inactive_user):
+            bad_resp = self.client.post(
+                self._url("household_detail"),
+                {"action": "add_member", "user": str(forbidden_user.id)},
+                HTTP_HOST=COMPRA_HOST,
+            )
+            self.assertEqual(bad_resp.status_code, 200)
+            self.assertNotEqual(get_user_household(forbidden_user), household_a)
+
+        # Quitar a Bruno del hogar
+        rem_resp = self.client.post(
+            self._url("household_detail"),
+            {"action": "remove_member", "user_id": str(self.user_b.id)},
+            HTTP_HOST=COMPRA_HOST,
+        )
+        self.assertEqual(rem_resp.status_code, 302)
         self.assertIsNone(get_user_household(self.user_b))
 
-        # Código en minúsculas y con espacios debe aceptarse normalizado
-        ok_resp = self.client.post(
-            self._url("household_setup"),
-            {"action": "join", "invite_code": f"  {household.invite_code.lower()}  "},
+        # No puede quitar a un miembro de otro hogar
+        self.client.post(
+            self._url("household_detail"),
+            {"action": "remove_member", "user_id": str(self.user_c.id)},
             HTTP_HOST=COMPRA_HOST,
         )
-        self.assertEqual(ok_resp.status_code, 302)
-        self.assertEqual(get_user_household(self.user_b), household)
-        self.assertEqual(self.user_b.household_membership.role, HouseholdMembership.ROLE_MEMBER)
+        self.assertIsNotNone(get_user_household(self.user_c))
 
     def test_permisos_hogar_owner_vs_member(self):
         household = create_household_for_user(self.user_a, "Hogar Original")
-        join_household_by_code(self.user_b, household.invite_code)
-        old_code = household.invite_code
+        add_member_to_household(household, self.user_b)
 
-        # Miembro no puede renombrar ni regenerar código
+        # Miembro no puede renombrar, añadir ni quitar miembros
         self.client.force_login(self.user_b)
         self.client.post(
             self._url("household_detail"),
@@ -135,32 +165,32 @@ class HouseholdAndSupermarketTests(TestCase):
         )
         self.client.post(
             self._url("household_detail"),
-            {"action": "regenerate_code"},
+            {"action": "add_member", "user": str(self.user_c.id)},
+            HTTP_HOST=COMPRA_HOST,
+        )
+        self.client.post(
+            self._url("household_detail"),
+            {"action": "remove_member", "user_id": str(self.user_a.id)},
             HTTP_HOST=COMPRA_HOST,
         )
         household.refresh_from_db()
         self.assertEqual(household.name, "Hogar Original")
-        self.assertEqual(household.invite_code, old_code)
+        self.assertIsNone(get_user_household(self.user_c))
+        self.assertEqual(get_user_household(self.user_a), household)
 
-        # Owner sí puede renombrar y regenerar código
+        # Owner sí puede renombrar
         self.client.force_login(self.user_a)
         self.client.post(
             self._url("household_detail"),
             {"action": "rename", "name": "Hogar Nuevo"},
             HTTP_HOST=COMPRA_HOST,
         )
-        self.client.post(
-            self._url("household_detail"),
-            {"action": "regenerate_code"},
-            HTTP_HOST=COMPRA_HOST,
-        )
         household.refresh_from_db()
         self.assertEqual(household.name, "Hogar Nuevo")
-        self.assertNotEqual(household.invite_code, old_code)
 
     def test_salir_del_hogar_promueve_owner_y_elimina_si_queda_vacio(self):
         household = create_household_for_user(self.user_a, "Hogar Temporal")
-        join_household_by_code(self.user_b, household.invite_code)
+        add_member_to_household(household, self.user_b)
 
         # Sale el owner -> user_b pasa a ser owner
         leave_household(self.user_a)
@@ -269,7 +299,7 @@ class ShoppingListTests(TestCase):
             first_name="Carla",
         )
         self.household_ab = create_household_for_user(self.user_a, "Casa AB")
-        join_household_by_code(self.user_b, self.household_ab.invite_code)
+        add_member_to_household(self.household_ab, self.user_b)
         self.household_c = create_household_for_user(self.user_c, "Casa C")
 
         self.cat_lacteos = FoodCategory.objects.create(name="Lácteos")
@@ -462,7 +492,7 @@ class ShoppingTripFlowTests(TestCase):
             first_name="Carla",
         )
         self.household_ab = create_household_for_user(self.user_a, "Casa AB")
-        join_household_by_code(self.user_b, self.household_ab.invite_code)
+        add_member_to_household(self.household_ab, self.user_b)
         self.household_c = create_household_for_user(self.user_c, "Casa C")
 
         self.mercadona_ab = self.household_ab.supermarkets.get(name="Mercadona")
@@ -705,7 +735,7 @@ class ShoppingDashboardTests(TestCase):
             first_name="Carla",
         )
         self.household_ab = create_household_for_user(self.user_a, "Casa AB")
-        join_household_by_code(self.user_b, self.household_ab.invite_code)
+        add_member_to_household(self.household_ab, self.user_b)
         self.household_c = create_household_for_user(self.user_c, "Casa C")
 
         self.mercadona = self.household_ab.supermarkets.get(name="Mercadona")

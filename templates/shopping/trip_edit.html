@@ -1,0 +1,174 @@
+{% extends "shopping/base.html" %}
+{% block title %}Editar compra en {{ trip.supermarket.name }} — Compra{% endblock %}
+
+{% block content %}
+<header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold mb-1">Editar compra cerrada</h1>
+    <p class="text-muted small mb-0">
+      {{ trip.supermarket.name }} · {{ trip.completed_at|date:"d/m/Y H:i" }} · {{ trip.buyer_display }}
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'trip_detail' trip.pk %}" class="btn btn-sm btn-shop-outline">
+      <i class="bi bi-arrow-left me-1"></i>Ver ticket
+    </a>
+    <a href="{% url 'shopping_dashboard' %}" class="btn btn-sm btn-shop-outline">
+      Dashboard
+    </a>
+  </div>
+</header>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <section class="shop-panel p-4 mb-4">
+      <h2 class="h6 text-uppercase text-muted fw-bold mb-3">Datos globales de la compra</h2>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_trip">
+        <div class="mb-3">
+          <label for="{{ trip_form.supermarket.id_for_label }}" class="form-label small fw-semibold">Supermercado</label>
+          {{ trip_form.supermarket }}
+          {% if trip_form.supermarket.errors %}
+            <div class="invalid-feedback d-block">{{ trip_form.supermarket.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+
+        <div class="mb-3">
+          <label for="{{ trip_form.total_amount.id_for_label }}" class="form-label small fw-semibold">
+            {{ trip_form.total_amount.label }}
+          </label>
+          <div class="input-group">
+            {{ trip_form.total_amount }}
+            <span class="input-group-text fw-bold">€</span>
+          </div>
+          {% if trip_form.total_amount.errors %}
+            <div class="invalid-feedback d-block">{{ trip_form.total_amount.errors|join:", " }}</div>
+          {% endif %}
+          <div class="form-text small">
+            Importe global del ticket (independiente de los precios individuales opcionales).
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label for="{{ trip_form.completed_at.id_for_label }}" class="form-label small fw-semibold">
+            {{ trip_form.completed_at.label }}
+          </label>
+          {{ trip_form.completed_at }}
+          {% if trip_form.completed_at.errors %}
+            <div class="invalid-feedback d-block">{{ trip_form.completed_at.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+
+        <div class="mb-4">
+          <label for="{{ trip_form.notes.id_for_label }}" class="form-label small fw-semibold">Notas</label>
+          {{ trip_form.notes }}
+        </div>
+
+        <button type="submit" class="btn btn-shop-primary w-100">
+          <i class="bi bi-check2 me-1"></i>Guardar cambios de la compra
+        </button>
+      </form>
+    </section>
+
+    <section class="shop-panel p-4">
+      <h2 class="h6 text-uppercase text-muted fw-bold mb-2">Añadir artículo olvidado</h2>
+      <p class="small text-muted mb-3">
+        Añade un artículo o extra a este ticket cerrado (el importe global no se modifica automáticamente).
+      </p>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="add_item">
+        {{ extra_form.food_id }}
+        <div class="mb-2">
+          <label for="{{ extra_form.name.id_for_label }}" class="visually-hidden">Artículo</label>
+          {{ extra_form.name }}
+          {% if extra_form.name.errors %}
+            <div class="invalid-feedback d-block">{{ extra_form.name.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">{{ extra_form.quantity_text }}</div>
+          <div class="col-6">{{ extra_form.price }}</div>
+        </div>
+        <div class="mb-3">
+          {{ extra_form.category_name }}
+          <datalist id="shopping-categories">
+            {% for cat in available_categories %}
+            <option value="{{ cat }}"></option>
+            {% endfor %}
+          </datalist>
+        </div>
+        <button type="submit" class="btn btn-sm btn-shop-outline w-100">
+          <i class="bi bi-plus-lg me-1"></i>Añadir al ticket
+        </button>
+      </form>
+    </section>
+  </div>
+
+  <div class="col-lg-7">
+    <section class="shop-panel p-4">
+      <h2 class="h6 text-uppercase text-muted fw-bold mb-3">
+        Artículos del ticket <span class="badge shop-badge-soft ms-1">{{ items|length }}</span>
+      </h2>
+      {% if items %}
+      <div class="d-flex flex-column gap-3">
+        {% for item in items %}
+        <div class="border rounded-3 p-3 bg-light-subtle">
+          <form method="post" class="row g-2 align-items-end">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="update_item">
+            <input type="hidden" name="item_id" value="{{ item.pk }}">
+
+            <div class="col-12 col-sm-5">
+              <label class="form-label small text-muted mb-1" for="item-name-{{ item.pk }}">
+                Artículo {% if item.is_extra %}<span class="badge bg-warning-subtle text-warning-emphasis border ms-1">Extra</span>{% endif %}
+              </label>
+              <input type="text" id="item-name-{{ item.pk }}" name="name" value="{{ item.name }}" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-6 col-sm-3">
+              <label class="form-label small text-muted mb-1" for="item-qty-{{ item.pk }}">Cantidad</label>
+              <input type="text" id="item-qty-{{ item.pk }}" name="quantity_text" value="{{ item.quantity_text }}" class="form-control form-control-sm" placeholder="Opcional">
+            </div>
+            <div class="col-6 col-sm-2">
+              <label class="form-label small text-muted mb-1" for="item-price-{{ item.pk }}">Precio (€)</label>
+              <input type="text" inputmode="decimal" id="item-price-{{ item.pk }}" name="price"
+                     value="{% if item.price is not None %}{{ item.price|floatformat:2 }}{% endif %}"
+                     class="form-control form-control-sm" placeholder="Opcional">
+            </div>
+            <input type="hidden" name="category_name" value="{{ item.category_name }}">
+            <div class="col-12 col-sm-2 d-flex gap-1 justify-content-end">
+              <button type="submit" class="btn btn-sm btn-shop-primary flex-grow-1" title="Guardar artículo" aria-label="Guardar {{ item.name }}">
+                <i class="bi bi-check-lg"></i>
+              </button>
+              <button type="submit"
+                      form="delete-trip-item-{{ item.pk }}"
+                      class="btn btn-sm btn-outline-danger"
+                      style="min-height: 36px;"
+                      title="Eliminar del ticket"
+                      aria-label="Eliminar {{ item.name }}">
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+          </form>
+          <form method="post"
+                id="delete-trip-item-{{ item.pk }}"
+                class="d-none"
+                data-confirm-title="Eliminar artículo del ticket"
+                data-confirm-message="¿Quieres eliminar «{{ item.name }}» de esta compra cerrada?"
+                data-confirm-btn="Eliminar"
+                data-confirm-icon="bi-trash3">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete_item">
+            <input type="hidden" name="item_id" value="{{ item.pk }}">
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="small text-muted mb-0">Esta compra no tiene artículos detallados.</p>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

@@ -694,6 +694,38 @@ class ShoppingTripFlowTests(TestCase):
         self.assertContains(home, "Última compra")
         self.assertContains(home, "Mercadona")
 
+    def test_finalizar_compra_no_prerellena_importe_con_suma_de_articulos(self):
+        item = add_shopping_item(self.household_ab, self.user_a, name="Queso")
+        trip = start_trip(self.household_ab, self.user_a, self.mercadona_ab)
+        self.client.force_login(self.user_a)
+
+        self.client.post(
+            self._url("api_item_toggle", pk=item.pk),
+            data=json.dumps({"in_cart": True}),
+            content_type="application/json",
+            HTTP_HOST=COMPRA_HOST,
+        )
+        self.client.post(
+            self._url("api_item_price", pk=item.pk),
+            data=json.dumps({"price": "4.50"}),
+            content_type="application/json",
+            HTTP_HOST=COMPRA_HOST,
+        )
+
+        # GET /compra/activa/finalizar/ NO debe pre-rellenar total_amount con 4.50
+        finish_get = self.client.get(self._url("trip_finish"), HTTP_HOST=COMPRA_HOST)
+        self.assertEqual(finish_get.status_code, 200)
+        self.assertIsNone(finish_get.context["finish_form"].initial.get("total_amount"))
+
+        # Al cerrar con un gasto global independiente, se guarda exactamente ese importe
+        self.client.post(
+            self._url("trip_finish"),
+            {"total_amount": "58.90", "notes": "Ticket global"},
+            HTTP_HOST=COMPRA_HOST,
+        )
+        trip.refresh_from_db()
+        self.assertEqual(trip.total_amount, Decimal("58.90"))
+
     def test_cancelar_compra_devuelve_articulos_a_pendientes(self):
         item = add_shopping_item(self.household_ab, self.user_a, name="Pan integral")
         trip = start_trip(self.household_ab, self.user_a, self.lidl_ab)
@@ -934,6 +966,97 @@ class ShoppingDashboardTests(TestCase):
         dash_c = self.client.get(self._url("shopping_dashboard"), HTTP_HOST=COMPRA_HOST)
         self.assertEqual(dash_c.context["kpis"]["total_spent"], Decimal("500.00"))
         self.assertEqual(dash_c.context["kpis"]["trip_count"], 1)
+
+    def test_editar_compra_cerrada_datos_globales_y_articulos(self):
+        self.client.force_login(self.user_a)
+        edit_url = self._url("trip_edit", pk=self.trip1.pk)
+
+        # GET carga el formulario de edición
+        get_resp = self.client.get(edit_url, HTTP_HOST=COMPRA_HOST)
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertContains(get_resp, "Editar compra cerrada")
+
+        # Editar datos globales (supermercado, importe global y notas)
+        post_trip = self.client.post(
+            edit_url,
+            {
+                "action": "update_trip",
+                "supermarket": str(self.lidl.pk),
+                "total_amount": "73.40",
+                "completed_at": "2026-10-15T19:30",
+                "notes": "Importe corregido",
+            },
+            HTTP_HOST=COMPRA_HOST,
+        )
+        self.assertEqual(post_trip.status_code, 302)
+        self.trip1.refresh_from_db()
+        self.assertEqual(self.trip1.supermarket, self.lidl)
+        self.assertEqual(self.trip1.total_amount, Decimal("73.40"))
+        self.assertEqual(self.trip1.notes, "Importe corregido")
+
+        # Añadir un artículo olvidado al ticket cerrado (no altera el importe global)
+        add_resp = self.client.post(
+            edit_url,
+            {
+                "action": "add_item",
+                "name": "Yogur natural",
+                "quantity_text": "pack 4",
+                "category_name": "Lácteos",
+                "price": "1.60",
+            },
+            HTTP_HOST=COMPRA_HOST,
+        )
+        self.assertEqual(add_resp.status_code, 302)
+        yogur = ShoppingItem.objects.get(trip=self.trip1, name="Yogur natural")
+        self.assertEqual(yogur.price, Decimal("1.60"))
+        self.trip1.refresh_from_db()
+        self.assertEqual(self.trip1.total_amount, Decimal("73.40"))
+
+        # Editar un artículo del ticket cerrado
+        upd_resp = self.client.post(
+            edit_url,
+            {
+                "action": "update_item",
+                "item_id": str(yogur.pk),
+                "name": "Yogur griego",
+                "quantity_text": "pack 6",
+                "category_name": "Lácteos",
+                "price": "2,10",
+            },
+            HTTP_HOST=COMPRA_HOST,
+        )
+        self.assertEqual(upd_resp.status_code, 302)
+        yogur.refresh_from_db()
+        self.assertEqual(yogur.name, "Yogur griego")
+        self.assertEqual(yogur.price, Decimal("2.10"))
+
+        # Eliminar un artículo del ticket cerrado
+        del_resp = self.client.post(
+            edit_url,
+            {"action": "delete_item", "item_id": str(yogur.pk)},
+            HTTP_HOST=COMPRA_HOST,
+        )
+        self.assertEqual(del_resp.status_code, 302)
+        self.assertFalse(ShoppingItem.objects.filter(pk=yogur.pk).exists())
+
+        # Compra cancelada devuelve 404 y otro hogar recibe 404
+        self.assertEqual(
+            self.client.get(self._url("trip_edit", pk=self.trip_cancelled.pk), HTTP_HOST=COMPRA_HOST).status_code,
+            404,
+        )
+        self.client.force_login(self.user_c)
+        self.assertEqual(
+            self.client.get(edit_url, HTTP_HOST=COMPRA_HOST).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(
+                edit_url,
+                {"action": "update_trip", "supermarket": str(self.mercadona_c.pk), "total_amount": "1.00"},
+                HTTP_HOST=COMPRA_HOST,
+            ).status_code,
+            404,
+        )
 
 
 @override_settings(ALLOWED_HOSTS=ALLOWED + ["recetas.localhost"])

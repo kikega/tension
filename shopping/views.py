@@ -18,6 +18,7 @@ from .forms import (
     HouseholdRenameForm,
     ShoppingItemForm,
     SupermarketForm,
+    TripEditForm,
     TripFinishForm,
     TripStartForm,
 )
@@ -38,6 +39,7 @@ from .services import (
     get_user_membership,
     import_recipes_to_household,
     leave_household,
+    parse_optional_price,
     remove_member_from_household,
     resolve_accessible_food,
     set_item_price,
@@ -261,10 +263,7 @@ class TripFinishView(HouseholdRequiredMixin, TemplateView):
         ctx["trip_data"] = trip_data
         ctx["available_categories"] = get_available_categories()
         ctx.setdefault("extra_form", ExtraItemForm())
-        initial = {}
-        if trip_data["priced_subtotal"] > 0:
-            initial["total_amount"] = trip_data["priced_subtotal"]
-        ctx.setdefault("finish_form", TripFinishForm(initial=initial))
+        ctx.setdefault("finish_form", TripFinishForm())
         return ctx
 
     def post(self, request, *args, **kwargs):
@@ -469,6 +468,126 @@ class TripDetailView(HouseholdRequiredMixin, TemplateView):
             }
         )
         return ctx
+
+
+class TripEditView(HouseholdRequiredMixin, View):
+    """Permite editar una compra ya finalizada: importe global, súper, fecha, notas y artículos."""
+
+    template_name = "shopping/trip_edit.html"
+
+    def _get_trip(self, pk):
+        return get_object_or_404(
+            ShoppingTrip.objects.select_related("supermarket", "buyer"),
+            pk=pk,
+            household=self.household,
+            status=ShoppingTrip.STATUS_COMPLETED,
+        )
+
+    def _render(self, request, trip, trip_form=None, extra_form=None):
+        from django.utils import timezone
+
+        if trip_form is None:
+            initial = {}
+            if trip.completed_at:
+                initial["completed_at"] = timezone.localtime(trip.completed_at).strftime("%Y-%m-%dT%H:%M")
+            trip_form = TripEditForm(instance=trip, household=self.household, initial=initial)
+        items = list(
+            trip.items.select_related("food").order_by("is_extra", "category_name", "name")
+        )
+        return render(
+            request,
+            self.template_name,
+            {
+                "household": self.household,
+                "membership": self.membership,
+                "active_trip": get_active_trip(self.household),
+                "trip": trip,
+                "trip_form": trip_form,
+                "extra_form": extra_form or ExtraItemForm(),
+                "items": items,
+                "available_categories": get_available_categories(),
+            },
+        )
+
+    def get(self, request, pk):
+        trip = self._get_trip(pk)
+        return self._render(request, trip)
+
+    def post(self, request, pk):
+        from django.utils import timezone
+
+        trip = self._get_trip(pk)
+        action = request.POST.get("action") or "update_trip"
+
+        if action == "update_trip":
+            form = TripEditForm(request.POST, instance=trip, household=self.household)
+            if form.is_valid():
+                updated = form.save(commit=False)
+                if not form.cleaned_data.get("completed_at"):
+                    updated.completed_at = trip.completed_at or timezone.now()
+                updated.save()
+                messages.success(request, "Compra actualizada correctamente.")
+                return redirect("trip_detail", pk=trip.pk)
+            return self._render(request, trip, trip_form=form)
+
+        if action == "update_item":
+            item_id = request.POST.get("item_id")
+            item = get_object_or_404(ShoppingItem, pk=item_id, household=self.household, trip=trip)
+            name = (request.POST.get("name") or "").strip()
+            if not name:
+                messages.error(request, "El nombre del artículo no puede estar vacío.")
+                return redirect("trip_edit", pk=trip.pk)
+            try:
+                parsed_price = parse_optional_price(request.POST.get("price"))
+            except ValueError as exc:
+                messages.error(request, str(exc))
+                return redirect("trip_edit", pk=trip.pk)
+
+            item.name = name
+            item.quantity_text = (request.POST.get("quantity_text") or "").strip()[:60]
+            item.category_name = (request.POST.get("category_name") or "").strip()[:100]
+            item.price = parsed_price
+            item.save(update_fields=["name", "quantity_text", "category_name", "price", "updated_at"])
+            messages.success(request, f"Artículo «{item.name}» actualizado.")
+            return redirect("trip_edit", pk=trip.pk)
+
+        if action == "add_item":
+            extra_form = ExtraItemForm(request.POST)
+            if extra_form.is_valid():
+                food = resolve_accessible_food(request.user, extra_form.cleaned_data.get("food_id"))
+                if food is not None and food.name.strip().lower() != extra_form.cleaned_data["name"].strip().lower():
+                    food = None
+                category = extra_form.cleaned_data["category_name"].strip()
+                if not category and food is not None and food.category_id:
+                    category = food.category.name
+                ShoppingItem.objects.create(
+                    household=self.household,
+                    trip=trip,
+                    food=food,
+                    name=extra_form.cleaned_data["name"],
+                    category_name=category,
+                    quantity_text=extra_form.cleaned_data["quantity_text"].strip(),
+                    added_by=request.user,
+                    is_in_cart=True,
+                    checked_by=request.user,
+                    checked_at=trip.completed_at or timezone.now(),
+                    is_extra=True,
+                    price=extra_form.cleaned_data["price"],
+                )
+                messages.success(request, f"Artículo «{extra_form.cleaned_data['name']}» añadido al ticket.")
+                return redirect("trip_edit", pk=trip.pk)
+            return self._render(request, trip, extra_form=extra_form)
+
+        if action == "delete_item":
+            item_id = request.POST.get("item_id")
+            item = get_object_or_404(ShoppingItem, pk=item_id, household=self.household, trip=trip)
+            item_name = item.name
+            item.delete()
+            messages.info(request, f"Artículo «{item_name}» eliminado de la compra.")
+            return redirect("trip_edit", pk=trip.pk)
+
+        messages.error(request, "Acción no reconocida.")
+        return redirect("trip_edit", pk=trip.pk)
 
 
 class ImportFromRecipesView(HouseholdRequiredMixin, TemplateView):

@@ -13,9 +13,14 @@
       {{ trip.completed_at|date:"d/m/Y H:i" }}
     </p>
   </div>
-  <a href="{% url 'shopping_dashboard' %}" class="btn btn-sm btn-shop-outline">
-    <i class="bi bi-arrow-left me-1"></i>Volver al dashboard
-  </a>
+  <div class="d-flex gap-2">
+    <a href="{% url 'trip_edit' trip.pk %}" class="btn btn-sm btn-shop-primary">
+      <i class="bi bi-pencil me-1"></i>Editar compra
+    </a>
+    <a href="{% url 'shopping_dashboard' %}" class="btn btn-sm btn-shop-outline">
+      <i class="bi bi-arrow-left me-1"></i>Volver al dashboard
+    </a>
+  </div>
 </header>
 
 <div class="row g-4">

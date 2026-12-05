@@ -3,7 +3,7 @@ from decimal import Decimal
 from django import forms
 from django.contrib.auth import get_user_model
 
-from .models import Household, ShoppingItem, Supermarket
+from .models import Household, ShoppingItem, ShoppingTrip, Supermarket
 from .services import get_available_users_for_household
 
 
@@ -217,7 +217,7 @@ class ExtraItemForm(forms.Form):
 
 class TripFinishForm(forms.Form):
     total_amount = forms.DecimalField(
-        label="Importe total de la compra (€)",
+        label="Importe global de la compra (€)",
         max_digits=9,
         decimal_places=2,
         min_value=Decimal("0.00"),
@@ -242,3 +242,48 @@ class TripFinishForm(forms.Form):
             }
         ),
     )
+
+
+class TripEditForm(forms.ModelForm):
+    completed_at = forms.DateTimeField(
+        label="Fecha y hora de compra",
+        required=False,
+        input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"],
+        widget=forms.DateTimeInput(
+            format="%Y-%m-%dT%H:%M",
+            attrs={"type": "datetime-local", "class": "form-control"},
+        ),
+    )
+    total_amount = forms.DecimalField(
+        label="Importe global de la compra (€)",
+        max_digits=9,
+        decimal_places=2,
+        min_value=Decimal("0.00"),
+        widget=forms.NumberInput(
+            attrs={
+                "class": "form-control form-control-lg",
+                "step": "0.01",
+                "min": "0",
+                "inputmode": "decimal",
+            }
+        ),
+    )
+
+    class Meta:
+        model = ShoppingTrip
+        fields = ["supermarket", "total_amount", "completed_at", "notes"]
+        widgets = {
+            "supermarket": forms.Select(attrs={"class": "form-select"}),
+            "notes": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 2,
+                    "placeholder": "Notas opcionales sobre la compra...",
+                }
+            ),
+        }
+
+    def __init__(self, *args, household=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if household is not None:
+            self.fields["supermarket"].queryset = household.supermarkets.all().order_by("-is_active", "name")

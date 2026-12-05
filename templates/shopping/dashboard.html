@@ -263,9 +263,12 @@
           <td>{{ trip.buyer_display }}</td>
           <td class="text-end">{{ trip.items_count }}</td>
           <td class="text-end fw-bold text-nowrap">{{ trip.total_amount|floatformat:2 }} €</td>
-          <td class="text-end">
+          <td class="text-end text-nowrap">
             <a href="{% url 'trip_detail' trip.pk %}" class="btn btn-sm btn-shop-outline">
               Ver ticket
+            </a>
+            <a href="{% url 'trip_edit' trip.pk %}" class="btn btn-sm btn-shop-outline" title="Editar compra" aria-label="Editar compra">
+              <i class="bi bi-pencil"></i>
             </a>
           </td>
         </tr>

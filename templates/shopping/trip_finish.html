@@ -35,11 +35,9 @@
           {% if finish_form.total_amount.errors %}
             <div class="invalid-feedback d-block">{{ finish_form.total_amount.errors|join:", " }}</div>
           {% endif %}
-          {% if trip_data.priced_subtotal > 0 %}
-            <div class="form-text small">
-              Suma de precios anotados en el carro: <strong>{{ trip_data.priced_subtotal|floatformat:2 }} €</strong>.
-            </div>
-          {% endif %}
+          <div class="form-text small">
+            Introduce el gasto global pagado en caja (independiente de los precios opcionales por artículo).
+          </div>
         </div>
 
         <div class="mb-4">

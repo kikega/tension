@@ -13,6 +13,7 @@ urlpatterns = [
     path("compra/activa/cancelar/", views.TripCancelView.as_view(), name="trip_cancel"),
     path("dashboard/", views.ShoppingDashboardView.as_view(), name="shopping_dashboard"),
     path("compras/<int:pk>/", views.TripDetailView.as_view(), name="trip_detail"),
+    path("compras/<int:pk>/editar/", views.TripEditView.as_view(), name="trip_edit"),
     path("importar-recetas/", views.ImportFromRecipesView.as_view(), name="import_from_recipes"),
     path("api/articulos/<int:pk>/carro/", views.TripItemToggleAPIView.as_view(), name="api_item_toggle"),
     path("api/articulos/<int:pk>/precio/", views.TripItemPriceAPIView.as_view(), name="api_item_price"),

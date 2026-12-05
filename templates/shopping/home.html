@@ -192,7 +192,10 @@
                 <i class="bi bi-pencil"></i>
               </a>
               <form method="post" action="{% url 'shopping_item_delete' item.pk %}"
-                    onsubmit="return confirm('¿Eliminar «{{ item.name|escapejs }}» de la lista?');">
+                    data-confirm-title="Eliminar artículo"
+                    data-confirm-message="¿Quieres eliminar «{{ item.name }}» de la lista de la compra?"
+                    data-confirm-btn="Eliminar"
+                    data-confirm-icon="bi-trash3">
                 {% csrf_token %}
                 <button type="submit"
                         class="btn btn-sm btn-outline-danger"

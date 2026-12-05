@@ -85,7 +85,11 @@
               {{ member.get_role_display }}
             </span>
             {% if is_owner and member.user != user %}
-            <form method="post" onsubmit="return confirm('¿Quitar a {{ member.user.get_full_name|default:member.user.email|escapejs }} del hogar?');">
+            <form method="post"
+                  data-confirm-title="Quitar miembro"
+                  data-confirm-message="¿Quitar a {{ member.user.get_full_name|default:member.user.email }} del hogar?"
+                  data-confirm-btn="Quitar"
+                  data-confirm-icon="bi-person-dash">
               {% csrf_token %}
               <input type="hidden" name="action" value="remove_member">
               <input type="hidden" name="user_id" value="{{ member.user_id }}">
@@ -105,7 +109,11 @@
       <p class="small text-muted mb-3">
         Si sales del hogar dejarás de ver su lista y su histórico. Si eres el último miembro, el hogar se eliminará.
       </p>
-      <form method="post" onsubmit="return confirm('¿Seguro que quieres salir de este hogar?');">
+      <form method="post"
+            data-confirm-title="Salir del hogar"
+            data-confirm-message="¿Seguro que quieres salir de {{ household.name }}?"
+            data-confirm-btn="Salir"
+            data-confirm-icon="bi-box-arrow-left">
         {% csrf_token %}
         <input type="hidden" name="action" value="leave">
         <button type="submit" class="btn btn-sm btn-outline-danger">

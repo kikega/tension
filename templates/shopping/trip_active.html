@@ -148,7 +148,10 @@
     <i class="bi bi-arrow-left me-1"></i>Ver lista completa
   </a>
   <form method="post" action="{% url 'trip_cancel' %}"
-        onsubmit="return confirm('¿Cancelar esta compra? Los artículos marcados volverán a la lista pendiente.');">
+        data-confirm-title="Cancelar compra"
+        data-confirm-message="¿Cancelar esta compra? Los artículos marcados volverán a la lista pendiente."
+        data-confirm-btn="Cancelar compra"
+        data-confirm-icon="bi-x-circle">
     {% csrf_token %}
     <button type="submit" class="btn btn-sm btn-outline-danger" style="min-height: 36px;">
       Cancelar compra

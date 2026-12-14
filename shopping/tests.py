@@ -967,6 +967,84 @@ class ShoppingDashboardTests(TestCase):
         self.assertEqual(dash_c.context["kpis"]["total_spent"], Decimal("500.00"))
         self.assertEqual(dash_c.context["kpis"]["trip_count"], 1)
 
+    def test_comparador_precios_agrupado_por_categoria_y_acordeones(self):
+        # Añadir un artículo sin categoría (cae en "Otros") para comprobar el orden final
+        ShoppingItem.objects.create(
+            household=self.household_ab,
+            trip=self.trip1,
+            name="Pilas AA",
+            category_name="",
+            is_in_cart=True,
+            price=Decimal("3.20"),
+        )
+        analytics = build_dashboard_analytics(self.household_ab)
+        groups = analytics["price_comparison_groups"]
+        self.assertEqual([g["category"] for g in groups], ["Lácteos", "Limpieza", "Otros"])
+        self.assertEqual(groups[0]["count"], 1)
+        self.assertEqual(groups[0]["comparable_count"], 1)
+        self.assertEqual(groups[0]["total_savings"], Decimal("0.25"))
+        self.assertEqual(groups[1]["comparable_count"], 0)
+        self.assertEqual(groups[1]["total_savings"], Decimal("0.00"))
+
+        # Por defecto (sin filtro de texto q), los acordeones aparecen plegados
+        self.client.force_login(self.user_a)
+        resp = self.client.get(self._url("shopping_dashboard"), HTTP_HOST=COMPRA_HOST)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            [g["category"] for g in resp.context["price_comparison_groups"]],
+            ["Lácteos", "Limpieza", "Otros"],
+        )
+        self.assertContains(resp, 'id="price-comparison-accordion"')
+        self.assertContains(resp, 'commandfor="price-comparison-accordion"')
+        self.assertContains(resp, 'aria-expanded="false"')
+        self.assertContains(resp, '<details class="shop-accordion-item">')
+        self.assertNotContains(resp, '<details class="shop-accordion-item" open>')
+
+        # Con filtro de producto (?q=papel), los acordeones coincidentes se abren automáticamente
+        resp_q = self.client.get(self._url("shopping_dashboard") + "?q=papel", HTTP_HOST=COMPRA_HOST)
+        self.assertEqual(resp_q.status_code, 200)
+        self.assertEqual([g["category"] for g in resp_q.context["price_comparison_groups"]], ["Limpieza"])
+        self.assertContains(resp_q, 'aria-expanded="true"')
+        self.assertContains(resp_q, '<details class="shop-accordion-item" open>')
+
+    def test_detalle_ticket_agrupado_por_categoria_y_acordeones(self):
+        # Añadir un segundo lácteo con precio para verificar subtotal por categoría
+        ShoppingItem.objects.create(
+            household=self.household_ab,
+            trip=self.trip1,
+            name="Mantequilla",
+            category_name="Lácteos",
+            is_in_cart=True,
+            price=Decimal("2.35"),
+        )
+        self.client.force_login(self.user_a)
+        resp = self.client.get(self._url("trip_detail", pk=self.trip1.pk), HTTP_HOST=COMPRA_HOST)
+        self.assertEqual(resp.status_code, 200)
+
+        list_groups = resp.context["list_item_groups"]
+        extra_groups = resp.context["extra_item_groups"]
+
+        # "Otros" siempre al final y subtotal de Lácteos = 1.15 + 2.35 = 3.50
+        self.assertEqual([g["category"] for g in list_groups], ["Lácteos", "Otros"])
+        self.assertEqual([i.name for i in list_groups[0]["items"]], ["Leche entera", "Mantequilla"])
+        self.assertEqual(list_groups[0]["count"], 2)
+        self.assertEqual(list_groups[0]["priced_count"], 2)
+        self.assertEqual(list_groups[0]["subtotal"], Decimal("3.50"))
+        self.assertEqual(list_groups[1]["priced_count"], 0)
+        self.assertEqual(list_groups[1]["subtotal"], Decimal("0.00"))
+
+        self.assertEqual([g["category"] for g in extra_groups], ["Limpieza"])
+        self.assertEqual(extra_groups[0]["subtotal"], Decimal("4.50"))
+
+        # HTML: acordeones plegados por defecto y botones Expandir/Contraer todo
+        self.assertContains(resp, 'id="trip-list-accordion"')
+        self.assertContains(resp, 'commandfor="trip-list-accordion"')
+        self.assertContains(resp, 'id="trip-extra-accordion"')
+        self.assertContains(resp, 'commandfor="trip-extra-accordion"')
+        self.assertContains(resp, 'command="--toggle-all"')
+        self.assertContains(resp, '<details class="shop-accordion-item">')
+        self.assertNotContains(resp, '<details class="shop-accordion-item" open>')
+
     def test_editar_compra_cerrada_datos_globales_y_articulos(self):
         self.client.force_login(self.user_a)
         edit_url = self._url("trip_edit", pk=self.trip1.pk)

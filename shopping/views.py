@@ -1,5 +1,6 @@
 """Vistas de la app de compra (hogares, supermercados, lista y modo supermercado)."""
 
+from decimal import Decimal
 import json
 
 from django.contrib import messages
@@ -37,6 +38,7 @@ from .services import (
     get_pending_items_grouped,
     get_trip_mode_data,
     get_user_membership,
+    group_items_by_category,
     import_recipes_to_household,
     leave_household,
     parse_optional_price,
@@ -419,6 +421,7 @@ class ShoppingDashboardView(HouseholdRequiredMixin, TemplateView):
                 "supermarket_stats": analytics["supermarket_stats"],
                 "monthly_series": analytics["monthly_series"],
                 "price_comparison": analytics["price_comparison"],
+                "price_comparison_groups": analytics["price_comparison_groups"],
                 "chart_data": analytics["chart_data"],
                 "trips_page": page_obj,
                 "all_supermarkets": self.household.supermarkets.all().order_by("name"),
@@ -455,7 +458,7 @@ class TripDetailView(HouseholdRequiredMixin, TemplateView):
         list_items = [i for i in items if not i.is_extra]
         extra_items = [i for i in items if i.is_extra]
         priced_items = [i for i in items if i.price is not None]
-        priced_subtotal = sum((i.price for i in priced_items), start=0)
+        priced_subtotal = sum((i.price for i in priced_items), Decimal("0.00"))
 
         ctx.update(
             {
@@ -463,6 +466,8 @@ class TripDetailView(HouseholdRequiredMixin, TemplateView):
                 "items": items,
                 "list_items": list_items,
                 "extra_items": extra_items,
+                "list_item_groups": group_items_by_category(list_items),
+                "extra_item_groups": group_items_by_category(extra_items),
                 "priced_count": len(priced_items),
                 "priced_subtotal": priced_subtotal,
             }

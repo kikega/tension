@@ -8,6 +8,7 @@ from django.db.models import Avg, Count, Max, Min, Sum
 from django.utils import timezone
 
 from .models import Household, ShoppingItem, ShoppingTrip
+from .services import category_sort_key
 
 MONTH_NAMES_ES = [
     "",
@@ -162,6 +163,7 @@ def build_dashboard_analytics(
         trips_qs,
         product_query=product_query,
     )
+    price_comparison_groups = group_price_comparison_by_category(price_comparison)
 
     return {
         "trips_qs": trips_qs.annotate(items_count=Count("items")),
@@ -176,6 +178,7 @@ def build_dashboard_analytics(
         "supermarket_stats": supermarket_stats,
         "monthly_series": monthly_series,
         "price_comparison": price_comparison,
+        "price_comparison_groups": price_comparison_groups,
         "chart_data": {
             "supermarkets": {
                 "labels": [s["name"] for s in supermarket_stats],
@@ -277,3 +280,30 @@ def build_price_comparison(household: Household, trips_qs, *, product_query: str
     # Priorizar productos comparables en 2+ supermercados, luego orden alfabético
     rows.sort(key=lambda r: (r["supermarkets_count"] < 2, -r["savings"], r["name"].lower()))
     return rows
+
+
+def group_price_comparison_by_category(price_comparison: list[dict]) -> list[dict]:
+    """Agrupa las filas del comparador de precios por categoría preservando el orden interno."""
+    groups: dict[str, list[dict]] = defaultdict(list)
+    for row in price_comparison:
+        cat = (row.get("category") or "").strip() or "Otros"
+        groups[cat].append(row)
+
+    result: list[dict] = []
+    for cat in sorted(groups.keys(), key=category_sort_key):
+        cat_products = groups[cat]
+        comparable = [p for p in cat_products if p["supermarkets_count"] > 1]
+        total_savings = sum(
+            (p["savings"] for p in comparable),
+            Decimal("0.00"),
+        ).quantize(Decimal("0.01"))
+        result.append(
+            {
+                "category": cat,
+                "products": cat_products,
+                "count": len(cat_products),
+                "comparable_count": len(comparable),
+                "total_savings": total_savings,
+            }
+        )
+    return result

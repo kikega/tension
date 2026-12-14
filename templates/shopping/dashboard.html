@@ -164,7 +164,7 @@
 {% endif %}
 
 <!-- Histórico de compras -->
-<section class="shop-panel p-4" aria-label="Histórico de compras realizadas">
+<section class="shop-panel p-4 mb-4" aria-label="Histórico de compras realizadas">
   <h2 class="h6 text-uppercase text-muted fw-bold mb-3">Histórico de compras realizadas</h2>
   {% if trips_page.object_list %}
   <div class="table-responsive">
@@ -236,64 +236,96 @@
 </section>
 
 <!-- Comparador de precios por producto -->
-<section class="shop-panel p-4 mb-4" aria-label="Comparador de precios por producto">
+<section class="shop-panel p-4" aria-label="Comparador de precios por producto">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
       <h2 class="h6 text-uppercase text-muted fw-bold mb-0">Comparador de precios por producto</h2>
       <p class="small text-muted mb-0">
-        Basado en los precios opcionales anotados al comprar. Los productos con varios supermercados aparecen primero.
+        Agrupado por categoría según los precios opcionales anotados al comprar. Los productos comparables aparecen primero.
       </p>
     </div>
-    <span class="badge shop-badge-soft">{{ price_comparison|length }} producto{{ price_comparison|length|pluralize }}</span>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="badge shop-badge-soft">
+        {{ price_comparison|length }} producto{{ price_comparison|length|pluralize }}{% if price_comparison_groups %} · {{ price_comparison_groups|length }} categoría{{ price_comparison_groups|length|pluralize }}{% endif %}
+      </span>
+      {% if price_comparison_groups %}
+      <button type="button"
+              class="btn btn-sm btn-shop-outline shop-accordion-toggle-all"
+              commandfor="price-comparison-accordion"
+              command="--toggle-all"
+              aria-expanded="{% if filters.q %}true{% else %}false{% endif %}">
+        <span class="shop-acc-expand-label"><i class="bi bi-arrows-expand me-1" aria-hidden="true"></i>Expandir todo</span>
+        <span class="shop-acc-collapse-label"><i class="bi bi-arrows-collapse me-1" aria-hidden="true"></i>Contraer todo</span>
+      </button>
+      {% endif %}
+    </div>
   </div>
 
-  {% if price_comparison %}
-  <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0">
-      <thead class="table-light small text-uppercase text-muted">
-        <tr>
-          <th>Producto</th>
-          <th>Más barato</th>
-          <th>Precios por supermercado</th>
-          <th class="text-end">Diferencia</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for prod in price_comparison %}
-        <tr>
-          <td>
-            <div class="fw-semibold">{{ prod.name }}</div>
-            <div class="small text-muted">{{ prod.category }}</div>
-          </td>
-          <td>
-            <span class="badge price-pill-best px-2 py-1 d-inline-flex align-items-center gap-1">
-              <span class="supermarket-dot" style="background-color: {{ prod.cheapest.supermarket_color }}; width: 0.6rem; height: 0.6rem;"></span>
-              {{ prod.cheapest.supermarket_name }} · {{ prod.cheapest.last_price|floatformat:2 }} €
-            </span>
-          </td>
-          <td>
-            <div class="d-flex flex-wrap gap-2">
-              {% for sm in prod.supermarkets %}
-              <span class="badge bg-light text-dark border fw-normal px-2 py-1">
-                <strong>{{ sm.supermarket_name }}:</strong> {{ sm.last_price|floatformat:2 }} €
-                {% if sm.samples > 1 %}
-                  <span class="text-muted">(med. {{ sm.avg_price|floatformat:2 }} €, {{ sm.samples }}x)</span>
-                {% endif %}
-              </span>
+  {% if price_comparison_groups %}
+  <div class="shop-accordion" id="price-comparison-accordion">
+    {% for group in price_comparison_groups %}
+    <details class="shop-accordion-item"{% if filters.q %} open{% endif %}>
+      <summary class="shop-accordion-summary">
+        <span class="shop-accordion-heading">
+          <span class="shop-accordion-title">{{ group.category }}</span>
+        </span>
+        <span class="shop-accordion-meta">
+          <span class="badge shop-badge-soft">{{ group.count }} producto{{ group.count|pluralize }}</span>
+          {% if group.comparable_count and group.total_savings > 0 %}
+            <span class="badge price-pill-best">Ahorro hasta {{ group.total_savings|floatformat:2 }} €</span>
+          {% endif %}
+        </span>
+      </summary>
+      <div class="shop-accordion-body-table">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small text-uppercase text-muted">
+              <tr>
+                <th>Producto</th>
+                <th>Más barato</th>
+                <th>Precios por supermercado</th>
+                <th class="text-end">Diferencia</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for prod in group.products %}
+              <tr>
+                <td>
+                  <div class="fw-semibold">{{ prod.name }}</div>
+                </td>
+                <td>
+                  <span class="badge price-pill-best px-2 py-1 d-inline-flex align-items-center gap-1">
+                    <span class="supermarket-dot" style="background-color: {{ prod.cheapest.supermarket_color }}; width: 0.6rem; height: 0.6rem;"></span>
+                    {{ prod.cheapest.supermarket_name }} · {{ prod.cheapest.last_price|floatformat:2 }} €
+                  </span>
+                </td>
+                <td>
+                  <div class="d-flex flex-wrap gap-2">
+                    {% for sm in prod.supermarkets %}
+                    <span class="badge bg-light text-dark border fw-normal px-2 py-1">
+                      <strong>{{ sm.supermarket_name }}:</strong> {{ sm.last_price|floatformat:2 }} €
+                      {% if sm.samples > 1 %}
+                        <span class="text-muted">(med. {{ sm.avg_price|floatformat:2 }} €, {{ sm.samples }}x)</span>
+                      {% endif %}
+                    </span>
+                    {% endfor %}
+                  </div>
+                </td>
+                <td class="text-end">
+                  {% if prod.supermarkets_count > 1 and prod.savings > 0 %}
+                    <span class="fw-semibold text-success">−{{ prod.savings|floatformat:2 }} €</span>
+                  {% else %}
+                    <span class="text-muted small">—</span>
+                  {% endif %}
+                </td>
+              </tr>
               {% endfor %}
-            </div>
-          </td>
-          <td class="text-end">
-            {% if prod.supermarkets_count > 1 and prod.savings > 0 %}
-              <span class="fw-semibold text-success">−{{ prod.savings|floatformat:2 }} €</span>
-            {% else %}
-              <span class="text-muted small">—</span>
-            {% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+    {% endfor %}
   </div>
   {% else %}
   <p class="small text-muted mb-0">

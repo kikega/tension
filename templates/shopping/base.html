@@ -15,7 +15,7 @@
   <link rel="icon" type="image/x-icon" href="{% static 'imagenes/logo.ico' %}">
   <link rel="apple-touch-icon" href="{% static 'imagenes/logo2.png' %}">
   <link rel="manifest" href="{% url 'compra_manifest' %}">
-  <link rel="stylesheet" href="{% static 'css/compra.css' %}?v=1.1">
+  <link rel="stylesheet" href="{% static 'css/compra.css' %}?v=1.2">
   {% block extra_css %}{% endblock %}
 </head>
 
@@ -218,6 +218,45 @@
     modalEl.addEventListener('hidden.bs.modal', function() {
       pendingForm = null;
     });
+  })();
+
+  (function() {
+    function syncAccordionToggle(accordion) {
+      if (!accordion || !accordion.id) return;
+      const btn = document.querySelector(`[command="--toggle-all"][commandfor="${CSS.escape(accordion.id)}"]`);
+      if (!btn) return;
+      const items = accordion.querySelectorAll(':scope > details');
+      const allOpen = items.length > 0 && Array.prototype.every.call(items, d => d.open);
+      btn.setAttribute('aria-expanded', String(allOpen));
+    }
+
+    function toggleAllItems(accordion, button) {
+      if (!accordion || !button) return;
+      const expand = button.getAttribute('aria-expanded') !== 'true';
+      for (const details of accordion.querySelectorAll(':scope > details')) {
+        details.open = expand;
+      }
+      button.setAttribute('aria-expanded', String(expand));
+    }
+
+    if (Object.hasOwn(HTMLButtonElement.prototype, 'commandForElement')) {
+      document.addEventListener('command', function(event) {
+        if (event.command !== '--toggle-all') return;
+        toggleAllItems(event.target, event.source);
+      }, { capture: true });
+    } else {
+      document.addEventListener('click', function(event) {
+        const btn = event.target.closest('button[command="--toggle-all"][commandfor]');
+        if (!btn) return;
+        const accordion = document.getElementById(btn.getAttribute('commandfor'));
+        toggleAllItems(accordion, btn);
+      });
+    }
+
+    document.addEventListener('toggle', function(event) {
+      if (!event.target.matches('.shop-accordion > details')) return;
+      syncAccordionToggle(event.target.parentElement);
+    }, { capture: true });
   })();
   </script>
   {% block extra_js %}{% endblock %}

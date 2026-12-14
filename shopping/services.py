@@ -129,12 +129,15 @@ def leave_household(user) -> None:
         next_owner.save(update_fields=["role"])
 
 
-def _category_sort_key(category: str) -> tuple[bool, str]:
+def category_sort_key(category: str) -> tuple[bool, str]:
     normalized = "".join(
         ch for ch in unicodedata.normalize("NFKD", category.lower())
         if not unicodedata.combining(ch)
     )
     return (normalized == "otros", normalized)
+
+
+_category_sort_key = category_sort_key
 
 
 def get_available_categories() -> list[str]:
@@ -191,6 +194,29 @@ def add_shopping_item(
         notes=(notes or "").strip(),
         added_by=user,
     )
+
+
+def group_items_by_category(items) -> list[dict]:
+    """Agrupa artículos de compra por categoría con conteo y subtotal de precios anotados."""
+    groups: dict[str, list[ShoppingItem]] = defaultdict(list)
+    for item in items:
+        groups[item.display_category].append(item)
+
+    result: list[dict] = []
+    for cat in sorted(groups.keys(), key=category_sort_key):
+        cat_items = sorted(groups[cat], key=lambda i: (i.name.lower(), i.id or 0))
+        priced = [i.price for i in cat_items if i.price is not None]
+        subtotal = sum(priced, Decimal("0.00")).quantize(Decimal("0.01"))
+        result.append(
+            {
+                "category": cat,
+                "items": cat_items,
+                "count": len(cat_items),
+                "priced_count": len(priced),
+                "subtotal": subtotal,
+            }
+        )
+    return result
 
 
 def get_pending_items_grouped(household: Household) -> list[dict]:

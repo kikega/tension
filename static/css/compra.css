@@ -370,3 +370,134 @@ body.compra-body {
   border-color: #b91c1c;
   color: #ffffff;
 }
+
+/* Acordeones nativos por categoría (<details>/<summary>) */
+.shop-accordion {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.shop-accordion-item {
+  border: 1px solid var(--shop-border);
+  border-radius: 0.85rem;
+  background: var(--shop-surface);
+  overflow: clip;
+  transition: border-color 0.15s ease;
+}
+
+.shop-accordion-item[open] {
+  border-color: rgba(15, 118, 110, 0.35);
+}
+
+.shop-accordion-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 1rem;
+  min-height: 48px;
+  cursor: pointer;
+  user-select: none;
+  background: var(--shop-bg);
+  transition: background-color 0.15s ease;
+}
+
+.shop-accordion-summary::-webkit-details-marker {
+  display: none;
+}
+
+.shop-accordion-summary:hover,
+.shop-accordion-summary:focus-visible {
+  background: var(--shop-accent-soft);
+}
+
+.shop-accordion-summary:focus-visible {
+  outline: 2px solid var(--shop-accent);
+  outline-offset: -2px;
+}
+
+.shop-accordion-item[open] > .shop-accordion-summary {
+  border-bottom: 1px solid var(--shop-border);
+  background: var(--shop-accent-soft);
+}
+
+.shop-accordion-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.shop-accordion-heading::before {
+  content: "";
+  inline-size: 1rem;
+  block-size: 1rem;
+  flex-shrink: 0;
+  background-color: var(--shop-accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3.5 6l4.5 4.5L12.5 6'/%3E%3C/svg%3E") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M3.5 6l4.5 4.5L12.5 6'/%3E%3C/svg%3E") no-repeat center / contain;
+  rotate: -90deg;
+}
+
+.shop-accordion-item[open] > .shop-accordion-summary .shop-accordion-heading::before {
+  rotate: 0deg;
+}
+
+.shop-accordion-title {
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--shop-ink);
+}
+
+.shop-accordion-meta {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.shop-accordion-subtotal {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--shop-ink);
+  white-space: nowrap;
+}
+
+.shop-accordion-item::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.shop-accordion-item:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shop-accordion-heading::before {
+    transition: rotate 0.2s ease;
+  }
+
+  .shop-accordion-item::details-content {
+    transition: block-size 0.25s ease-in-out, content-visibility 0.25s ease-in-out, display 0.25s ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+.shop-accordion-body {
+  padding: 0.25rem 1rem 0.5rem;
+}
+
+.shop-accordion-body-table {
+  padding: 0;
+}
+
+.shop-accordion-toggle-all[aria-expanded="true"] .shop-acc-expand-label,
+.shop-accordion-toggle-all[aria-expanded="false"] .shop-acc-collapse-label {
+  display: none;
+}

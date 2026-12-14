@@ -56,57 +56,123 @@
   </div>
 
   <div class="col-lg-8">
-    <section class="shop-panel p-4 mb-4">
-      <h2 class="h6 text-uppercase text-muted fw-bold mb-3">
-        Artículos de la lista <span class="badge shop-badge-soft ms-1">{{ list_items|length }}</span>
-      </h2>
-      {% if list_items %}
-      <ul class="list-group list-group-flush">
-        {% for item in list_items %}
-        <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
-          <div>
-            <span class="fw-semibold">{{ item.name }}</span>
-            {% if item.quantity_text %}
-              <span class="badge shop-badge-soft ms-1">{{ item.quantity_text }}</span>
-            {% endif %}
-            <span class="d-block small text-muted">{{ item.display_category }}</span>
+    <section class="shop-panel p-4 mb-4" aria-label="Artículos de la lista">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h6 text-uppercase text-muted fw-bold mb-0">
+          Artículos de la lista <span class="badge shop-badge-soft ms-1">{{ list_items|length }}</span>
+        </h2>
+        {% if list_item_groups %}
+        <button type="button"
+                class="btn btn-sm btn-shop-outline shop-accordion-toggle-all"
+                commandfor="trip-list-accordion"
+                command="--toggle-all"
+                aria-expanded="false">
+          <span class="shop-acc-expand-label"><i class="bi bi-arrows-expand me-1" aria-hidden="true"></i>Expandir todo</span>
+          <span class="shop-acc-collapse-label"><i class="bi bi-arrows-collapse me-1" aria-hidden="true"></i>Contraer todo</span>
+        </button>
+        {% endif %}
+      </div>
+
+      {% if list_item_groups %}
+      <div class="shop-accordion" id="trip-list-accordion">
+        {% for group in list_item_groups %}
+        <details class="shop-accordion-item">
+          <summary class="shop-accordion-summary">
+            <span class="shop-accordion-heading">
+              <span class="shop-accordion-title">{{ group.category }}</span>
+            </span>
+            <span class="shop-accordion-meta">
+              <span class="badge shop-badge-soft">{{ group.count }} artículo{{ group.count|pluralize }}</span>
+              {% if group.priced_count %}
+                <span class="shop-accordion-subtotal">{{ group.subtotal|floatformat:2 }} €</span>
+              {% endif %}
+            </span>
+          </summary>
+          <div class="shop-accordion-body">
+            <ul class="list-group list-group-flush">
+              {% for item in group.items %}
+              <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+                <div>
+                  <span class="fw-semibold">{{ item.name }}</span>
+                  {% if item.quantity_text %}
+                    <span class="badge shop-badge-soft ms-1">{{ item.quantity_text }}</span>
+                  {% endif %}
+                  {% if item.notes %}
+                    <span class="d-block small text-muted">{{ item.notes }}</span>
+                  {% endif %}
+                </div>
+                {% if item.price is not None %}
+                  <span class="fw-semibold text-nowrap">{{ item.price|floatformat:2 }} €</span>
+                {% else %}
+                  <span class="small text-muted">—</span>
+                {% endif %}
+              </li>
+              {% endfor %}
+            </ul>
           </div>
-          {% if item.price is not None %}
-            <span class="fw-semibold text-nowrap">{{ item.price|floatformat:2 }} €</span>
-          {% else %}
-            <span class="small text-muted">—</span>
-          {% endif %}
-        </li>
+        </details>
         {% endfor %}
-      </ul>
+      </div>
       {% else %}
       <p class="small text-muted mb-0">Ningún artículo de lista registrado en esta compra.</p>
       {% endif %}
     </section>
 
-    {% if extra_items %}
-    <section class="shop-panel p-4">
-      <h2 class="h6 text-uppercase text-muted fw-bold mb-3">
-        Extras comprados fuera de lista <span class="badge bg-warning-subtle text-warning-emphasis border ms-1">{{ extra_items|length }}</span>
-      </h2>
-      <ul class="list-group list-group-flush">
-        {% for item in extra_items %}
-        <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
-          <div>
-            <span class="fw-semibold">{{ item.name }}</span>
-            {% if item.quantity_text %}
-              <span class="badge shop-badge-soft ms-1">{{ item.quantity_text }}</span>
-            {% endif %}
-            <span class="d-block small text-muted">{{ item.display_category }}</span>
+    {% if extra_item_groups %}
+    <section class="shop-panel p-4" aria-label="Extras comprados fuera de lista">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h6 text-uppercase text-muted fw-bold mb-0">
+          Extras comprados fuera de lista <span class="badge bg-warning-subtle text-warning-emphasis border ms-1">{{ extra_items|length }}</span>
+        </h2>
+        <button type="button"
+                class="btn btn-sm btn-shop-outline shop-accordion-toggle-all"
+                commandfor="trip-extra-accordion"
+                command="--toggle-all"
+                aria-expanded="false">
+          <span class="shop-acc-expand-label"><i class="bi bi-arrows-expand me-1" aria-hidden="true"></i>Expandir todo</span>
+          <span class="shop-acc-collapse-label"><i class="bi bi-arrows-collapse me-1" aria-hidden="true"></i>Contraer todo</span>
+        </button>
+      </div>
+
+      <div class="shop-accordion" id="trip-extra-accordion">
+        {% for group in extra_item_groups %}
+        <details class="shop-accordion-item">
+          <summary class="shop-accordion-summary">
+            <span class="shop-accordion-heading">
+              <span class="shop-accordion-title">{{ group.category }}</span>
+            </span>
+            <span class="shop-accordion-meta">
+              <span class="badge shop-badge-soft">{{ group.count }} artículo{{ group.count|pluralize }}</span>
+              {% if group.priced_count %}
+                <span class="shop-accordion-subtotal">{{ group.subtotal|floatformat:2 }} €</span>
+              {% endif %}
+            </span>
+          </summary>
+          <div class="shop-accordion-body">
+            <ul class="list-group list-group-flush">
+              {% for item in group.items %}
+              <li class="list-group-item px-0 d-flex justify-content-between align-items-center gap-2">
+                <div>
+                  <span class="fw-semibold">{{ item.name }}</span>
+                  {% if item.quantity_text %}
+                    <span class="badge shop-badge-soft ms-1">{{ item.quantity_text }}</span>
+                  {% endif %}
+                  {% if item.notes %}
+                    <span class="d-block small text-muted">{{ item.notes }}</span>
+                  {% endif %}
+                </div>
+                {% if item.price is not None %}
+                  <span class="fw-semibold text-nowrap">{{ item.price|floatformat:2 }} €</span>
+                {% else %}
+                  <span class="small text-muted">—</span>
+                {% endif %}
+              </li>
+              {% endfor %}
+            </ul>
           </div>
-          {% if item.price is not None %}
-            <span class="fw-semibold text-nowrap">{{ item.price|floatformat:2 }} €</span>
-          {% else %}
-            <span class="small text-muted">—</span>
-          {% endif %}
-        </li>
+        </details>
         {% endfor %}
-      </ul>
+      </div>
     </section>
     {% endif %}
   </div>

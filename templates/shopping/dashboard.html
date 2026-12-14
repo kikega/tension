@@ -34,7 +34,7 @@
       <select id="f-super" name="supermercado" class="form-select form-select-sm">
         <option value="">Todos</option>
         {% for sm in all_supermarkets %}
-        <option value="{{ sm.id }}" {% if filters.supermercado==sm.id %}selected{% endif %}>{{ sm.name }}</option>
+        <option value="{{ sm.id }}" {% if filters.supermercado == sm.id %}selected{% endif %}>{{ sm.name }}</option>
         {% endfor %}
       </select>
     </div>
@@ -43,7 +43,7 @@
       <select id="f-comprador" name="comprador" class="form-select form-select-sm">
         <option value="">Todos</option>
         {% for member in household_members %}
-        <option value="{{ member.user_id }}" {% if filters.comprador==member.user_id %}selected{% endif %}>
+        <option value="{{ member.user_id }}" {% if filters.comprador == member.user_id %}selected{% endif %}>
           {{ member.user.get_full_name|default:member.user.email }}
         </option>
         {% endfor %}
@@ -91,13 +91,13 @@
     <div class="kpi-card">
       <div class="kpi-label mb-1">Última compra</div>
       {% if kpis.last_trip %}
-      <div class="kpi-value fs-4">{{ kpis.last_trip.supermarket.name }}</div>
-      <div class="small text-muted mt-1">
-        {{ kpis.last_trip.total_amount|floatformat:2 }} € · {{ kpis.last_trip.completed_at|date:"d/m/Y" }}
-      </div>
+        <div class="kpi-value fs-4">{{ kpis.last_trip.supermarket.name }}</div>
+        <div class="small text-muted mt-1">
+          {{ kpis.last_trip.total_amount|floatformat:2 }} € · {{ kpis.last_trip.completed_at|date:"d/m/Y" }}
+        </div>
       {% else %}
-      <div class="kpi-value fs-4 text-muted">—</div>
-      <div class="small text-muted mt-1">Sin compras registradas</div>
+        <div class="kpi-value fs-4 text-muted">—</div>
+        <div class="small text-muted mt-1">Sin compras registradas</div>
       {% endif %}
     </div>
   </div>
@@ -277,7 +277,7 @@
               <span class="badge bg-light text-dark border fw-normal px-2 py-1">
                 <strong>{{ sm.supermarket_name }}:</strong> {{ sm.last_price|floatformat:2 }} €
                 {% if sm.samples > 1 %}
-                <span class="text-muted">(med. {{ sm.avg_price|floatformat:2 }} €, {{ sm.samples }}x)</span>
+                  <span class="text-muted">(med. {{ sm.avg_price|floatformat:2 }} €, {{ sm.samples }}x)</span>
                 {% endif %}
               </span>
               {% endfor %}
@@ -285,9 +285,9 @@
           </td>
           <td class="text-end">
             {% if prod.supermarkets_count > 1 and prod.savings > 0 %}
-            <span class="fw-semibold text-success">−{{ prod.savings|floatformat:2 }} €</span>
+              <span class="fw-semibold text-success">−{{ prod.savings|floatformat:2 }} €</span>
             {% else %}
-            <span class="text-muted small">—</span>
+              <span class="text-muted small">—</span>
             {% endif %}
           </td>
         </tr>
@@ -310,82 +310,82 @@
 {% if supermarket_stats %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" crossorigin="anonymous"></script>
 <script>
-  (function () {
-    const dataEl = document.getElementById('dashboard-chart-data');
-    if (!dataEl || typeof Chart === 'undefined') return;
-    const chartData = JSON.parse(dataEl.textContent);
+(function() {
+  const dataEl = document.getElementById('dashboard-chart-data');
+  if (!dataEl || typeof Chart === 'undefined') return;
+  const chartData = JSON.parse(dataEl.textContent);
 
-    const smCanvas = document.getElementById('supermarketSpendChart');
-    if (smCanvas && chartData.supermarkets.labels.length) {
-      new Chart(smCanvas, {
-        type: 'bar',
-        data: {
-          labels: chartData.supermarkets.labels,
-          datasets: [{
-            label: 'Gasto total (€)',
-            data: chartData.supermarkets.totals,
-            backgroundColor: chartData.supermarkets.colors,
-            borderRadius: 8,
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              callbacks: {
-                label: ctx => `${Number(ctx.parsed.y).toFixed(2)} €`
-              }
-            }
-          },
-          scales: {
-            y: {
-              beginAtZero: true,
-              ticks: { callback: v => `${v} €` }
+  const smCanvas = document.getElementById('supermarketSpendChart');
+  if (smCanvas && chartData.supermarkets.labels.length) {
+    new Chart(smCanvas, {
+      type: 'bar',
+      data: {
+        labels: chartData.supermarkets.labels,
+        datasets: [{
+          label: 'Gasto total (€)',
+          data: chartData.supermarkets.totals,
+          backgroundColor: chartData.supermarkets.colors,
+          borderRadius: 8,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => `${Number(ctx.parsed.y).toFixed(2)} €`
             }
           }
-        }
-      });
-    }
-
-    const mCanvas = document.getElementById('monthlySpendChart');
-    if (mCanvas && chartData.monthly.labels.length) {
-      new Chart(mCanvas, {
-        type: 'line',
-        data: {
-          labels: chartData.monthly.labels,
-          datasets: [{
-            label: 'Gasto mensual (€)',
-            data: chartData.monthly.totals,
-            borderColor: '#0f766e',
-            backgroundColor: 'rgba(15, 118, 110, 0.12)',
-            fill: true,
-            tension: 0.25,
-            pointRadius: 4,
-          }]
         },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              callbacks: {
-                label: ctx => `${Number(ctx.parsed.y).toFixed(2)} €`
-              }
-            }
-          },
-          scales: {
-            y: {
-              beginAtZero: true,
-              ticks: { callback: v => `${v} €` }
-            }
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { callback: v => `${v} €` }
           }
         }
-      });
-    }
-  })();
+      }
+    });
+  }
+
+  const mCanvas = document.getElementById('monthlySpendChart');
+  if (mCanvas && chartData.monthly.labels.length) {
+    new Chart(mCanvas, {
+      type: 'line',
+      data: {
+        labels: chartData.monthly.labels,
+        datasets: [{
+          label: 'Gasto mensual (€)',
+          data: chartData.monthly.totals,
+          borderColor: '#0f766e',
+          backgroundColor: 'rgba(15, 118, 110, 0.12)',
+          fill: true,
+          tension: 0.25,
+          pointRadius: 4,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => `${Number(ctx.parsed.y).toFixed(2)} €`
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { callback: v => `${v} €` }
+          }
+        }
+      }
+    });
+  }
+})();
 </script>
 {% endif %}
 {% endblock %}

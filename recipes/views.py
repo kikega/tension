@@ -586,12 +586,22 @@ class RecipeFoodDetailView(LoginRequiredMixin, DetailView):
     def get_queryset(self):
         return (
             Food.objects.filter(Q(user__isnull=True) | Q(user=self.request.user))
-            .select_related("category")
+            .select_related("category", "base_food")
             .prefetch_related("allergens", "household_measures")
         )
 
     def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
         context = super().get_context_data(**kwargs)
+        base_food = self.object.base_food
+        if base_food and (base_food.user_id is None or base_food.user_id == self.request.user.id):
+            context["visible_base_food"] = base_food
+        else:
+            context["visible_base_food"] = None
+        context["variants"] = (
+            self.object.variants.filter(Q(user__isnull=True) | Q(user=self.request.user))
+            .select_related("category")
+            .order_by("name")
+        )
         context["recipes_using_food"] = (
             Recipe.objects.visible_for(self.request.user)
             .filter(ingredients__food=self.object)

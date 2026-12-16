@@ -5,7 +5,7 @@ nutricionales de alimentos y recetas según el peso o las raciones consumidas.
 """
 
 from decimal import Decimal
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 # Lista completa de campos de nutrientes disponibles en el modelo Food
 NUTRIENT_FIELDS: List[str] = [
@@ -35,6 +35,112 @@ NUTRIENT_FIELDS: List[str] = [
     "vitamin_d_ug",
     "vitamin_e_mg",
 ]
+
+# Campos generales que se copian al derivar un alimento desde otro base
+FOOD_GENERAL_COPY_FIELDS: List[str] = [
+    "category",
+    "description",
+    "seasonality",
+    "edible_portion",
+    "nutritional_rating",
+    "glycemic_index",
+]
+
+# Metadatos ordenados de nutrientes: (field_name, label, unit, is_macro, color_class)
+FOOD_NUTRIENT_METADATA: List[Tuple[str, str, str, bool, str]] = [
+    ("energy_kcal", "Energía", "kcal", True, "fw-bold text-warning"),
+    ("proteins_g", "Proteínas", "g", True, "text-info"),
+    ("lipids_g", "Grasas / Lípidos", "g", True, "text-danger"),
+    ("cholesterol_mg", "Colesterol", "mg", True, ""),
+    ("carbohydrates_g", "Hidratos de carbono", "g", True, "text-success"),
+    ("fiber_g", "Fibra dietética", "g", True, ""),
+    ("water_g", "Agua", "g", True, ""),
+    ("calcium_mg", "Calcio", "mg", False, ""),
+    ("iron_mg", "Hierro", "mg", False, ""),
+    ("iodine_ug", "Yodo", "µg", False, ""),
+    ("magnesium_mg", "Magnesio", "mg", False, ""),
+    ("zinc_mg", "Zinc", "mg", False, ""),
+    ("sodium_mg", "Sodio", "mg", False, ""),
+    ("potassium_mg", "Potasio", "mg", False, ""),
+    ("phosphorus_mg", "Fósforo", "mg", False, ""),
+    ("selenium_ug", "Selenio", "µg", False, ""),
+    ("thiamine_mg", "Tiamina (B1)", "mg", False, ""),
+    ("riboflavin_mg", "Riboflavina (B2)", "mg", False, ""),
+    ("vitamin_b6_mg", "Vitamina B6", "mg", False, ""),
+    ("folate_ug", "Folatos (B9)", "µg", False, ""),
+    ("vitamin_b12_ug", "Vitamina B12", "µg", False, ""),
+    ("vitamin_c_mg", "Vitamina C", "mg", False, ""),
+    ("vitamin_a_ug", "Vitamina A", "µg", False, ""),
+    ("vitamin_d_ug", "Vitamina D", "µg", False, ""),
+    ("vitamin_e_mg", "Vitamina E", "mg", False, ""),
+]
+
+
+def _decimal_to_float(value: Optional[Decimal]) -> Optional[float]:
+    """Convierte un Decimal opcional a float seguro para serialización JSON."""
+    if value is None:
+        return None
+    return float(value)
+
+
+def serialize_food_for_copy(food: Any) -> Dict[str, Any]:
+    """Serializa un objeto Food con todos sus datos generales y 25 nutrientes para clonado/edición."""
+    payload: Dict[str, Any] = {
+        "id": food.id,
+        "name": food.name,
+        "category": food.category_id,
+        "category_name": food.category.name if food.category_id and food.category else "",
+        "description": food.description or "",
+        "seasonality": food.seasonality or "all",
+        "edible_portion": _decimal_to_float(food.edible_portion),
+        "nutritional_rating": food.nutritional_rating or "",
+        "glycemic_index": _decimal_to_float(food.glycemic_index),
+    }
+    for field in NUTRIENT_FIELDS:
+        payload[field] = _decimal_to_float(getattr(food, field))
+    return payload
+
+
+def build_food_nutrient_diff_rows(
+    food: Any,
+    base_food: Optional[Any] = None,
+) -> Tuple[List[Dict[str, Any]], int]:
+    """Construye las filas de composición nutricional comparando opcionalmente contra un alimento base."""
+    rows: List[Dict[str, Any]] = []
+    changed_count = 0
+
+    for field, label, unit, is_macro, color_class in FOOD_NUTRIENT_METADATA:
+        value = getattr(food, field)
+        base_value = getattr(base_food, field) if base_food is not None else None
+
+        is_changed = False
+        delta: Optional[Decimal] = None
+        if base_food is not None:
+            if value is None and base_value is None:
+                is_changed = False
+            elif value is None or base_value is None:
+                is_changed = True
+            else:
+                is_changed = Decimal(value) != Decimal(base_value)
+                if is_changed:
+                    delta = Decimal(value) - Decimal(base_value)
+
+        if is_changed:
+            changed_count += 1
+
+        rows.append({
+            "field": field,
+            "label": label,
+            "unit": unit,
+            "value": value,
+            "base_value": base_value,
+            "is_macro": is_macro,
+            "color_class": color_class,
+            "is_changed": is_changed,
+            "delta": delta,
+        })
+
+    return rows, changed_count
 
 
 def normalize_nutrients_to_100g(

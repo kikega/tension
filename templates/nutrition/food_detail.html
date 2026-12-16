@@ -14,17 +14,20 @@
         </div>
         <p class="text-muted mb-0 small">{{ food.category|default:"Sin categoría" }} · {{ food.get_seasonality_display }}</p>
     </div>
-    <div class="col-auto d-flex gap-2">
+    <div class="col-auto d-flex flex-wrap gap-2">
+        <a href="{% url 'food_add' %}?from={{ food.pk }}" class="btn btn-warning">
+            <i class="bi bi-copy me-1" aria-hidden="true"></i> Crear variante
+        </a>
         {% if user.is_staff or food.user == request.user %}
             <a href="{% url 'food_edit' food.pk %}" class="btn btn-outline-warning">
-                <i class="bi bi-pencil me-1"></i> Editar
+                <i class="bi bi-pencil me-1" aria-hidden="true"></i> Editar
             </a>
             <a href="{% url 'food_delete' food.pk %}" class="btn btn-outline-danger">
-                <i class="bi bi-trash me-1"></i> Eliminar
+                <i class="bi bi-trash me-1" aria-hidden="true"></i> Eliminar
             </a>
         {% endif %}
         <a href="{% url 'food_list' %}" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left me-1"></i> Volver
+            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Volver
         </a>
     </div>
 </div>
@@ -33,9 +36,25 @@
     <div class="col-md-4">
         <div class="card shadow-sm mb-4">
             <div class="card-header">
-                <i class="bi bi-info-circle text-warning me-2"></i>Información General
+                <i class="bi bi-info-circle text-warning me-2" aria-hidden="true"></i>Información General
             </div>
             <ul class="list-group list-group-flush">
+                {% if visible_base_food %}
+                    <li class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-center gap-2">
+                            <span class="text-muted"><i class="bi bi-diagram-2 me-1" aria-hidden="true"></i>Derivado de</span>
+                            <a href="{% url 'food_detail' visible_base_food.pk %}" class="fw-semibold text-warning text-end">
+                                {{ visible_base_food.name }}
+                            </a>
+                        </div>
+                        <div class="mt-2">
+                            <span class="diff-status-badge is-modified">
+                                <i class="bi bi-pencil-fill" aria-hidden="true"></i>
+                                {{ changed_nutrients_count }} nutriente{{ changed_nutrients_count|pluralize }} modificado{{ changed_nutrients_count|pluralize }}
+                            </span>
+                        </div>
+                    </li>
+                {% endif %}
                 <li class="list-group-item d-flex justify-content-between">
                     <span class="text-muted">Categoría</span>
                     <span class="fw-bold">{{ food.category|default:"—" }}</span>
@@ -72,118 +91,66 @@
                 {% endif %}
             </ul>
         </div>
+
+        {% if variants %}
+            <div class="card shadow-sm mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-diagram-3 text-info me-2" aria-hidden="true"></i>Variantes derivadas</span>
+                    <span class="badge bg-info text-dark">{{ variants|length }}</span>
+                </div>
+                <ul class="list-group list-group-flush">
+                    {% for variant in variants %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                            <div>
+                                <a href="{% url 'food_detail' variant.pk %}" class="fw-semibold text-decoration-none">
+                                    {{ variant.name }}
+                                </a>
+                                {% if variant.user_id %}
+                                    <span class="badge bg-secondary ms-1 small">Propio</span>
+                                {% else %}
+                                    <span class="badge bg-warning text-dark ms-1 small">Oficial</span>
+                                {% endif %}
+                            </div>
+                            <span class="small text-muted text-nowrap">{{ variant.energy_kcal|default:"—" }} kcal</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
     </div>
     
     <div class="col-md-8">
         <div class="card shadow-sm mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-pie-chart text-warning me-2"></i>Composición Nutricional (por 100 g)</span>
+                <span><i class="bi bi-pie-chart text-warning me-2" aria-hidden="true"></i>Composición Nutricional (por 100 g)</span>
                 <span class="badge bg-warning text-dark">{{ food.energy_kcal|default:"0" }} kcal</span>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-dark table-hover mb-0">
                         <tbody>
-                            <tr>
-                                <td class="ps-3 fw-semibold">Energía</td>
-                                <td class="text-end pe-3 fw-bold text-warning">{{ food.energy_kcal|default:"—" }} kcal</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 fw-semibold">Proteínas</td>
-                                <td class="text-end pe-3 text-info">{{ food.proteins_g|default:"—" }} g</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 fw-semibold">Grasas / Lípidos</td>
-                                <td class="text-end pe-3 text-danger">{{ food.lipids_g|default:"—" }} g</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 fw-semibold">Colesterol</td>
-                                <td class="text-end pe-3">{{ food.cholesterol_mg|default:"—" }} mg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 fw-semibold">Hidratos de carbono</td>
-                                <td class="text-end pe-3 text-success">{{ food.carbohydrates_g|default:"—" }} g</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 fw-semibold">Fibra dietética</td>
-                                <td class="text-end pe-3">{{ food.fiber_g|default:"—" }} g</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 fw-semibold">Agua</td>
-                                <td class="text-end pe-3">{{ food.water_g|default:"—" }} g</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Calcio</td>
-                                <td class="text-end pe-3">{{ food.calcium_mg|default:"—" }} mg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Hierro</td>
-                                <td class="text-end pe-3">{{ food.iron_mg|default:"—" }} mg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Yodo</td>
-                                <td class="text-end pe-3">{{ food.iodine_ug|default:"—" }} µg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Magnesio</td>
-                                <td class="text-end pe-3">{{ food.magnesium_mg|default:"—" }} mg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Zinc</td>
-                                <td class="text-end pe-3">{{ food.zinc_mg|default:"—" }} mg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Sodio</td>
-                                <td class="text-end pe-3">{{ food.sodium_mg|default:"—" }} mg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Potasio</td>
-                                <td class="text-end pe-3">{{ food.potassium_mg|default:"—" }} mg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Fósforo</td>
-                                <td class="text-end pe-3">{{ food.phosphorus_mg|default:"—" }} mg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Selenio</td>
-                                <td class="text-end pe-3">{{ food.selenium_ug|default:"—" }} µg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Tiamina (B1)</td>
-                                <td class="text-end pe-3">{{ food.thiamine_mg|default:"—" }} mg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Riboflavina (B2)</td>
-                                <td class="text-end pe-3">{{ food.riboflavin_mg|default:"—" }} mg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Vitamina B6</td>
-                                <td class="text-end pe-3">{{ food.vitamin_b6_mg|default:"—" }} mg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Folatos (B9)</td>
-                                <td class="text-end pe-3">{{ food.folate_ug|default:"—" }} µg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Vitamina B12</td>
-                                <td class="text-end pe-3">{{ food.vitamin_b12_ug|default:"—" }} µg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Vitamina C</td>
-                                <td class="text-end pe-3">{{ food.vitamin_c_mg|default:"—" }} mg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Vitamina A</td>
-                                <td class="text-end pe-3">{{ food.vitamin_a_ug|default:"—" }} µg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Vitamina D</td>
-                                <td class="text-end pe-3">{{ food.vitamin_d_ug|default:"—" }} µg</td>
-                            </tr>
-                            <tr>
-                                <td class="ps-3 text-muted">Vitamina E</td>
-                                <td class="text-end pe-3">{{ food.vitamin_e_mg|default:"—" }} mg</td>
-                            </tr>
+                            {% for row in nutrient_rows %}
+                                <tr{% if row.is_changed %} class="nutrient-row-modified"{% endif %}>
+                                    <td class="ps-3 {% if row.is_macro %}fw-semibold{% else %}text-muted{% endif %}">
+                                        {{ row.label }}
+                                        {% if row.is_changed %}
+                                            <span class="diff-status-badge is-modified ms-2">
+                                                <i class="bi bi-pencil-fill" aria-hidden="true"></i> Modificado
+                                            </span>
+                                        {% elif visible_base_food and row.value is not None %}
+                                            <span class="diff-status-badge is-inherited ms-2">Heredado</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end pe-3 {{ row.color_class }}">
+                                        <span>{{ row.value|default_if_none:"—" }}{% if row.value is not None %} {{ row.unit }}{% endif %}</span>
+                                        {% if row.is_changed %}
+                                            <span class="d-block small text-muted fw-normal">
+                                                Base: {{ row.base_value|default_if_none:"—" }}{% if row.base_value is not None %} {{ row.unit }}{% endif %}{% if row.delta is not None %} ({% if row.delta > 0 %}+{% endif %}{{ row.delta }} {{ row.unit }}){% endif %}
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
                         </tbody>
                     </table>
                 </div>

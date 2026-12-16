@@ -156,10 +156,17 @@ class TestFoodPermissionHardening:
 
         client.force_login(normal_user)
 
-        # 1. Create
+        # 1. Create: puede crear alimentos propios, pero NO forzar alimentos oficiales (user=None)
         url_add = reverse("food_add")
-        response_add = client.post(url_add, {"name": "Pescado", "category": category.pk})
-        assert response_add.status_code == 403
+        response_add = client.post(url_add, {
+            "name": "Pescado",
+            "category": category.pk,
+            "seasonality": "all",
+            "is_official": "on",
+        })
+        assert response_add.status_code == 302
+        created = Food.objects.get(name="Pescado")
+        assert created.user == normal_user
 
         # 2. Update
         url_edit = reverse("food_edit", kwargs={"pk": food.pk})

@@ -998,3 +998,92 @@ canvas {
         font-size: 0.65rem;
     }
 }
+
+/* --------------------------------------------------------------------------
+   26. Variantes de Alimentos: Resaltado Heredado vs. Modificado
+   -------------------------------------------------------------------------- */
+.food-diff-field .diff-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.35rem;
+}
+
+.food-diff-field .diff-header .form-label {
+    margin-bottom: 0;
+}
+
+.food-diff-field .diff-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.72rem;
+}
+
+.food-diff-field.is-inherited .form-control,
+.food-diff-field.is-inherited .form-select {
+    border-inline-start: 3px solid rgba(13, 202, 240, 0.55);
+}
+
+.food-diff-field.is-modified .form-control,
+.food-diff-field.is-modified .form-select {
+    border-color: rgba(255, 193, 7, 0.85);
+    border-inline-start: 3px solid #ffc107;
+    background-color: rgba(255, 193, 7, 0.06) !important;
+}
+
+.diff-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.diff-status-badge.is-inherited {
+    background: rgba(13, 202, 240, 0.14);
+    color: #7dd3fc;
+    border: 1px solid rgba(13, 202, 240, 0.3);
+}
+
+.diff-status-badge.is-modified {
+    background: rgba(255, 193, 7, 0.2);
+    color: #ffd54f;
+    border: 1px solid rgba(255, 193, 7, 0.5);
+}
+
+.btn-reset-base {
+    background: transparent;
+    border: 1px solid rgba(255, 193, 7, 0.4);
+    color: #ffd54f;
+    border-radius: 0.4rem;
+    padding: 0.1rem 0.4rem;
+    font-size: 0.7rem;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-reset-base:hover {
+    background: rgba(255, 193, 7, 0.2);
+    color: #fff;
+}
+
+.btn-reset-base:focus-visible {
+    outline: 2px solid #ffc107;
+    outline-offset: 2px;
+}
+
+.nutrient-row-modified td {
+    background-color: rgba(255, 193, 7, 0.07) !important;
+}
+
+.qf-input-modified {
+    border-color: rgba(255, 193, 7, 0.85) !important;
+    box-shadow: 0 0 0 0.15rem rgba(255, 193, 7, 0.2);
+}

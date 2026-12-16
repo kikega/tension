@@ -17,6 +17,7 @@ urlpatterns = [
     # API de alimentos en el mismo origen (para el editor de recetas)
     path("api/foods/create/", nutrition_views.QuickFoodCreateAPIView.as_view(), name="api_food_create"),
     path("api/foods/search/", nutrition_views.FoodSearchAPIView.as_view(), name="api_food_search"),
+    path("api/foods/<int:pk>/detail/", nutrition_views.FoodDetailAPIView.as_view(), name="api_food_detail"),
     # Autenticación (con redirección a la portada de recetas, no a dashboard de tensión)
     path(
         "accounts/login/",

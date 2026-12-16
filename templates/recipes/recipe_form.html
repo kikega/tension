@@ -472,7 +472,26 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
       </div>
       <div class="modal-body">
-        <div id="quick-food-error" class="alert alert-danger small d-none"></div>
+        <div id="quick-food-error" class="alert alert-danger small d-none" role="alert"></div>
+        <div class="mb-3 p-2 rounded border bg-light">
+          <label for="qf-base-food-search" class="form-label small fw-semibold mb-1">
+            <i class="bi bi-copy me-1" aria-hidden="true"></i>Partir de un alimento existente (opcional)
+          </label>
+          <input id="qf-base-food-search"
+                 type="search"
+                 list="qf-base-food-options"
+                 class="form-control form-control-sm"
+                 placeholder="Buscar alimento base (ej. Pollo)..."
+                 autocomplete="off"
+                 autocorrect="off"
+                 autocapitalize="none"
+                 spellcheck="false">
+          <datalist id="qf-base-food-options"></datalist>
+          <div id="qf-base-food-status" class="d-none mt-2 small text-muted d-flex flex-wrap justify-content-between align-items-center gap-2" role="status" aria-live="polite">
+            <span>Base: <strong id="qf-base-food-name"></strong> (el resto de micronutrientes se heredarán al guardar).</span>
+            <button type="button" id="qf-clear-base-food" class="btn btn-sm btn-outline-secondary py-0 px-2">Quitar</button>
+          </div>
+        </div>
         <div class="mb-2">
           <label for="qf-name" class="form-label small fw-semibold">Nombre *</label>
           <input id="qf-name" type="text" class="form-control form-control-sm" required placeholder="ej. Queso batido 0%">
@@ -702,7 +721,99 @@ document.addEventListener('DOMContentLoaded', function() {
     totalForms.value = idx + 1;
   });
 
-  // 6. Crear alimento rápido al vuelo (AJAX -> api_food_create)
+  // 6. Crear alimento rápido al vuelo (AJAX -> api_food_create) con soporte de alimento base
+  const qfBaseSearch = document.getElementById('qf-base-food-search');
+  const qfBaseDatalist = document.getElementById('qf-base-food-options');
+  const qfBaseStatus = document.getElementById('qf-base-food-status');
+  const qfBaseNameEl = document.getElementById('qf-base-food-name');
+  const qfClearBaseBtn = document.getElementById('qf-clear-base-food');
+  const qfDetailUrlTemplate = "{% url 'api_food_detail' 0 %}";
+  const qfRecipeFields = [
+    { field: 'energy_kcal', id: 'qf-kcal' },
+    { field: 'proteins_g', id: 'qf-prot' },
+    { field: 'carbohydrates_g', id: 'qf-carbs' },
+    { field: 'lipids_g', id: 'qf-fat' },
+    { field: 'sodium_mg', id: 'qf-sodium' },
+    { field: 'fiber_g', id: 'qf-fiber' },
+  ];
+  let qfBaseFoodId = null;
+  let qfBaseFoodData = null;
+  const qfBaseLabelToId = new Map();
+
+  function populateRecipeBaseDatalist() {
+    if (!qfBaseDatalist) return;
+    qfBaseDatalist.textContent = '';
+    qfBaseLabelToId.clear();
+    const counts = new Map();
+    foodMap.forEach(f => {
+      const k = (f.name || '').trim().toLowerCase();
+      counts.set(k, (counts.get(k) || 0) + 1);
+    });
+    foodMap.forEach(f => {
+      const k = (f.name || '').trim().toLowerCase();
+      let label = f.name;
+      if ((counts.get(k) || 0) > 1) {
+        label = `${f.name} #${f.id}`;
+      }
+      qfBaseLabelToId.set(label, f.id);
+      const opt = document.createElement('option');
+      opt.value = label;
+      qfBaseDatalist.appendChild(opt);
+    });
+  }
+  populateRecipeBaseDatalist();
+
+  function clearRecipeQfBase() {
+    qfBaseFoodId = null;
+    qfBaseFoodData = null;
+    if (qfBaseSearch) qfBaseSearch.value = '';
+    if (qfBaseStatus) qfBaseStatus.classList.add('d-none');
+    qfRecipeFields.forEach(({ id }) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('border-warning');
+    });
+  }
+
+  async function loadRecipeQfBase(foodId) {
+    const url = qfDetailUrlTemplate.replace('/0/', `/${foodId}/`);
+    try {
+      const resp = await fetch(url);
+      const data = await resp.json();
+      if (!resp.ok || !data.success || !data.food) return;
+      qfBaseFoodId = data.food.id;
+      qfBaseFoodData = data.food;
+      const catEl = document.getElementById('qf-category');
+      if (catEl && data.food.category) catEl.value = String(data.food.category);
+      qfRecipeFields.forEach(({ field, id }) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('border-warning');
+        el.value = data.food[field] !== null && data.food[field] !== undefined ? String(data.food[field]) : '';
+      });
+      if (qfBaseNameEl) qfBaseNameEl.textContent = data.food.name;
+      if (qfBaseStatus) qfBaseStatus.classList.remove('d-none');
+      const nameEl = document.getElementById('qf-name');
+      if (nameEl && !nameEl.value.trim()) {
+        nameEl.placeholder = `ej. ${data.food.name} marinado y rebozado`;
+        nameEl.focus();
+      }
+    } catch (e) {
+      console.error('Error al cargar alimento base:', e);
+    }
+  }
+
+  qfBaseSearch?.addEventListener('change', () => {
+    const id = qfBaseLabelToId.get(qfBaseSearch.value.trim());
+    if (id) loadRecipeQfBase(id);
+  });
+  qfClearBaseBtn?.addEventListener('click', clearRecipeQfBase);
+
+  qfRecipeFields.forEach(({ id }) => {
+    document.getElementById(id)?.addEventListener('input', (ev) => {
+      if (qfBaseFoodData) ev.target.classList.add('border-warning');
+    });
+  });
+
   document.getElementById('save-quick-food-btn')?.addEventListener('click', async () => {
     const errBox = document.getElementById('quick-food-error');
     errBox.classList.add('d-none');
@@ -715,6 +826,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const csrf = document.querySelector('[name=csrfmiddlewaretoken]').value;
     const payload = {
       name,
+      base_food_id: qfBaseFoodId,
       category: document.getElementById('qf-category').value || null,
       energy_kcal: document.getElementById('qf-kcal').value || null,
       proteins_g: document.getElementById('qf-prot').value || null,
@@ -736,10 +848,11 @@ document.addEventListener('DOMContentLoaded', function() {
         return;
       }
       const f = data.food;
-      f.sodium_mg = parseFloat(payload.sodium_mg) || 0;
+      f.sodium_mg = f.sodium_mg ?? (parseFloat(payload.sodium_mg) || 0);
       f.edible_portion = 100.0;
       f.measures = [];
       foodMap.set(String(f.id), f);
+      populateRecipeBaseDatalist();
 
       // Añadir el nuevo alimento a todos los selects (incluyendo la plantilla vacía)
       document.querySelectorAll('.ing-food-select').forEach(sel => {
@@ -756,6 +869,11 @@ document.addEventListener('DOMContentLoaded', function() {
       }
       bootstrap.Modal.getInstance(document.getElementById('quickFoodModal')).hide();
       document.getElementById('qf-name').value = '';
+      qfRecipeFields.forEach(({ id }) => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      clearRecipeQfBase();
     } catch (e) {
       errBox.textContent = 'Error de conexión al crear el alimento.';
       errBox.classList.remove('d-none');

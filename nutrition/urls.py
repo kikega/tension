@@ -36,6 +36,7 @@ urlpatterns = [
     # API endpoints para creación y consulta al vuelo (mismo origen para food_log_form)
     path("api/foods/create/", views.QuickFoodCreateAPIView.as_view(), name="api_food_create"),
     path("api/foods/search/", views.FoodSearchAPIView.as_view(), name="api_food_search"),
+    path("api/foods/<int:pk>/detail/", views.FoodDetailAPIView.as_view(), name="api_food_detail"),
     path("api/recipes/create/", recipe_views.QuickRecipeCreateAPIView.as_view(), name="api_recipe_create"),
     path("api/recipes/<int:pk>/detail/", recipe_views.RecipeDetailAPIView.as_view(), name="api_recipe_detail"),
 ]

@@ -59,6 +59,15 @@ class Food(models.Model):
         blank=True,
         verbose_name=_("Usuario")
     )
+    base_food = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="variants",
+        verbose_name=_("Alimento base"),
+        help_text=_("Alimento original del que se copiaron los nutrientes base."),
+    )
     category = models.ForeignKey(FoodCategory, on_delete=models.SET_NULL, null=True, blank=True, verbose_name=_("Categoría"))
     name = models.CharField(max_length=200, verbose_name=_("Alimento"))
     description = models.TextField(blank=True, verbose_name=_("Descripción"))

@@ -385,3 +385,368 @@ class TestRecipeIngredientFormsAndViews:
         food_names = [f["name"] for f in response.context["available_foods"]]
         assert "Avena Integral" in food_names
 
+
+# ==============================================================================
+# 8. PRUEBAS DE VARIANTES Y CLONADO DE ALIMENTOS (base_food)
+# ==============================================================================
+
+@pytest.mark.django_db
+class TestFoodVariantsAndDerivation:
+    def _create_full_chicken(self, category=None, user=None):
+        return Food.objects.create(
+            user=user,
+            category=category,
+            name="Pechuga de Pollo",
+            description="Carne blanca magra",
+            seasonality="all",
+            edible_portion=Decimal("100.00"),
+            nutritional_rating="Alta en proteínas",
+            data_source="bedca",
+            external_id="BEDCA-1234",
+            glycemic_index=Decimal("0.00"),
+            energy_kcal=Decimal("120.00"),
+            proteins_g=Decimal("23.00"),
+            lipids_g=Decimal("2.50"),
+            cholesterol_mg=Decimal("65.00"),
+            carbohydrates_g=Decimal("0.00"),
+            fiber_g=Decimal("0.00"),
+            water_g=Decimal("74.00"),
+            calcium_mg=Decimal("12.00"),
+            iron_mg=Decimal("0.90"),
+            iodine_ug=Decimal("6.00"),
+            magnesium_mg=Decimal("28.00"),
+            zinc_mg=Decimal("1.00"),
+            sodium_mg=Decimal("70.00"),
+            potassium_mg=Decimal("320.00"),
+            phosphorus_mg=Decimal("210.00"),
+            selenium_ug=Decimal("22.00"),
+            thiamine_mg=Decimal("0.08"),
+            riboflavin_mg=Decimal("0.15"),
+            vitamin_b6_mg=Decimal("0.55"),
+            folate_ug=Decimal("8.00"),
+            vitamin_b12_ug=Decimal("0.35"),
+            vitamin_c_mg=Decimal("0.00"),
+            vitamin_a_ug=Decimal("10.00"),
+            vitamin_d_ug=Decimal("0.20"),
+            vitamin_e_mg=Decimal("0.30"),
+        )
+
+    def test_base_food_set_null_preserves_variant_nutrients(self):
+        chicken = self._create_full_chicken()
+        variant = Food.objects.create(
+            base_food=chicken,
+            name="Pollo marinado y rebozado",
+            energy_kcal=Decimal("210.00"),
+            carbohydrates_g=Decimal("14.00"),
+            sodium_mg=Decimal("520.00"),
+            selenium_ug=chicken.selenium_ug,
+            vitamin_b12_ug=chicken.vitamin_b12_ug,
+        )
+        chicken.delete()
+        variant.refresh_from_db()
+        assert variant.base_food is None
+        assert variant.selenium_ug == Decimal("22.00")
+        assert variant.vitamin_b12_ug == Decimal("0.35")
+
+    def test_non_staff_can_create_personal_food_and_cannot_forge_official(self, client, user_a):
+        category = FoodCategory.objects.create(name="Carnes")
+        client.force_login(user_a)
+        url = reverse("food_add")
+
+        resp_get = client.get(url)
+        assert resp_get.status_code == 200
+        assert "is_official" not in resp_get.context["form"].fields
+
+        # Intentar enviar is_official=on como usuario no-staff debe ignorarse
+        resp_post = client.post(url, {
+            "name": "Pollo casero de User A",
+            "category": category.pk,
+            "seasonality": "all",
+            "energy_kcal": "150.00",
+            "is_official": "on",
+        })
+        assert resp_post.status_code == 302
+        created = Food.objects.get(name="Pollo casero de User A")
+        assert created.user == user_a
+
+    def test_staff_can_choose_official_or_personal_on_create(self, client, staff_user):
+        category = FoodCategory.objects.create(name="Carnes")
+        client.force_login(staff_user)
+        url = reverse("food_add")
+
+        # Oficial (is_official=on)
+        resp_official = client.post(url, {
+            "name": "Pollo Oficial",
+            "category": category.pk,
+            "seasonality": "all",
+            "is_official": "on",
+        })
+        assert resp_official.status_code == 302
+        assert Food.objects.get(name="Pollo Oficial").user is None
+
+        # Personal (sin is_official)
+        resp_personal = client.post(url, {
+            "name": "Pollo Personal Staff",
+            "category": category.pk,
+            "seasonality": "all",
+        })
+        assert resp_personal.status_code == 302
+        assert Food.objects.get(name="Pollo Personal Staff").user == staff_user
+
+    def test_food_create_from_base_prefills_all_nutrients_and_saves_variant(self, client, user_a):
+        category = FoodCategory.objects.create(name="Carnes")
+        chicken = self._create_full_chicken(category=category)
+
+        client.force_login(user_a)
+        url = f"{reverse('food_add')}?from={chicken.pk}"
+        resp_get = client.get(url)
+        assert resp_get.status_code == 200
+        form = resp_get.context["form"]
+        assert form.initial["base_food"] == chicken.pk
+        assert form.initial.get("name") in (None, "")
+        assert form.initial["selenium_ug"] == Decimal("22.00")
+        assert form.initial["vitamin_b12_ug"] == Decimal("0.35")
+        assert form.initial["potassium_mg"] == Decimal("320.00")
+        assert resp_get.context["base_food"] == chicken
+
+        # Enviar variante modificando solo hidratos, sodio y energía
+        post_data = {
+            "base_food": chicken.pk,
+            "name": "Pollo marinado y rebozado",
+            "category": category.pk,
+            "description": chicken.description,
+            "seasonality": chicken.seasonality,
+            "edible_portion": "100.00",
+            "nutritional_rating": chicken.nutritional_rating,
+            "glycemic_index": "45.00",
+            "energy_kcal": "215.00",
+            "proteins_g": "23.00",
+            "lipids_g": "6.50",
+            "cholesterol_mg": "65.00",
+            "carbohydrates_g": "15.00",
+            "fiber_g": "0.50",
+            "water_g": "60.00",
+            "calcium_mg": "12.00",
+            "iron_mg": "0.90",
+            "iodine_ug": "6.00",
+            "magnesium_mg": "28.00",
+            "zinc_mg": "1.00",
+            "sodium_mg": "540.00",
+            "potassium_mg": "320.00",
+            "phosphorus_mg": "210.00",
+            "selenium_ug": "22.00",
+            "thiamine_mg": "0.08",
+            "riboflavin_mg": "0.15",
+            "vitamin_b6_mg": "0.55",
+            "folate_ug": "8.00",
+            "vitamin_b12_ug": "0.35",
+            "vitamin_c_mg": "0.00",
+            "vitamin_a_ug": "10.00",
+            "vitamin_d_ug": "0.20",
+            "vitamin_e_mg": "0.30",
+        }
+        resp_post = client.post(reverse("food_add"), post_data)
+        assert resp_post.status_code == 302
+        variant = Food.objects.get(name="Pollo marinado y rebozado")
+        assert variant.user == user_a
+        assert variant.base_food == chicken
+        assert variant.data_source == "manual"
+        assert variant.external_id == ""
+        assert variant.sodium_mg == Decimal("540.00")
+        assert variant.carbohydrates_g == Decimal("15.00")
+        assert variant.selenium_ug == Decimal("22.00")
+        assert variant.vitamin_b12_ug == Decimal("0.35")
+
+    def test_food_create_blocks_duplicate_name_and_idor_base_food(self, client, user_a, user_b):
+        chicken = self._create_full_chicken()
+        private_b = self._create_full_chicken(user=user_b)
+        private_b.name = "Pollo Secreto B"
+        private_b.save()
+
+        client.force_login(user_a)
+
+        # GET con ?from de alimento privado ajeno NO debe precargar nada
+        resp_idor_get = client.get(f"{reverse('food_add')}?from={private_b.pk}")
+        assert resp_idor_get.status_code == 200
+        assert resp_idor_get.context["base_food"] is None
+        assert "base_food" not in resp_idor_get.context["form"].initial
+
+        # POST con base_food privado ajeno debe fallar validación
+        resp_idor_post = client.post(reverse("food_add"), {
+            "base_food": private_b.pk,
+            "name": "Intento IDOR",
+            "seasonality": "all",
+        })
+        assert resp_idor_post.status_code == 200
+        assert "base_food" in resp_idor_post.context["form"].errors
+
+        # POST con el mismo nombre exacto que el base_food debe fallar validación
+        resp_dup = client.post(reverse("food_add"), {
+            "base_food": chicken.pk,
+            "name": "pechuga de pollo",
+            "seasonality": "all",
+        })
+        assert resp_dup.status_code == 200
+        assert "name" in resp_dup.context["form"].errors
+
+    def test_food_update_blocks_self_reference_and_exposes_base_context(self, client, user_a):
+        chicken = self._create_full_chicken()
+        variant = Food.objects.create(
+            user=user_a,
+            base_food=chicken,
+            name="Pollo Asado",
+            energy_kcal=Decimal("160.00"),
+            sodium_mg=Decimal("120.00"),
+        )
+        client.force_login(user_a)
+        url = reverse("food_edit", kwargs={"pk": variant.pk})
+
+        resp_get = client.get(url)
+        assert resp_get.status_code == 200
+        assert resp_get.context["base_food"] == chicken
+        assert resp_get.context["base_food_payload"]["id"] == chicken.pk
+
+        # Auto-referencia rechazada
+        resp_self = client.post(url, {
+            "base_food": variant.pk,
+            "name": "Pollo Asado",
+            "seasonality": "all",
+        })
+        assert resp_self.status_code == 200
+        assert "base_food" in resp_self.context["form"].errors
+
+    def test_food_detail_diff_and_scoped_variants(self, client, user_a, user_b):
+        chicken = self._create_full_chicken()
+        variant_a = Food.objects.create(
+            user=user_a,
+            base_food=chicken,
+            name="Pollo Rebozado A",
+            energy_kcal=Decimal("220.00"),
+            proteins_g=Decimal("23.00"),
+            sodium_mg=Decimal("520.00"),
+            selenium_ug=Decimal("22.00"),
+        )
+        Food.objects.create(
+            user=user_b,
+            base_food=chicken,
+            name="Pollo Privado B",
+            energy_kcal=Decimal("300.00"),
+        )
+
+        client.force_login(user_a)
+        # En la ficha del alimento base solo ve su propia variante (no la de user_b)
+        resp_base = client.get(reverse("food_detail", kwargs={"pk": chicken.pk}))
+        assert resp_base.status_code == 200
+        variant_names = [v.name for v in resp_base.context["variants"]]
+        assert "Pollo Rebozado A" in variant_names
+        assert "Pollo Privado B" not in variant_names
+
+        # En la ficha de la variante, los campos cambiados aparecen marcados
+        resp_var = client.get(reverse("food_detail", kwargs={"pk": variant_a.pk}))
+        assert resp_var.status_code == 200
+        assert resp_var.context["visible_base_food"] == chicken
+        rows_by_field = {r["field"]: r for r in resp_var.context["nutrient_rows"]}
+        assert rows_by_field["energy_kcal"]["is_changed"] is True
+        assert rows_by_field["energy_kcal"]["delta"] == Decimal("100.00")
+        assert rows_by_field["sodium_mg"]["is_changed"] is True
+        assert rows_by_field["sodium_mg"]["delta"] == Decimal("450.00")
+        assert rows_by_field["proteins_g"]["is_changed"] is False
+        assert rows_by_field["selenium_ug"]["is_changed"] is False
+
+    def test_food_detail_api_scoping_and_recetas_urlconf(self, client, user_a, user_b, settings):
+        settings.ALLOWED_HOSTS = ["recetas.egalvez.es", "testserver"]
+        chicken = self._create_full_chicken()
+        private_b = self._create_full_chicken(user=user_b)
+
+        client.force_login(user_a)
+        resp = client.get(reverse("api_food_detail", kwargs={"pk": chicken.pk}))
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["success"] is True
+        assert data["food"]["selenium_ug"] == 22.0
+        assert data["food"]["vitamin_b12_ug"] == 0.35
+
+        # IDOR -> 404
+        resp_forbidden = client.get(reverse("api_food_detail", kwargs={"pk": private_b.pk}))
+        assert resp_forbidden.status_code == 404
+
+        # Mismo endpoint en subdominio recetas
+        recetas_url = reverse("api_food_detail", kwargs={"pk": chicken.pk}, urlconf="config.urls_recetas")
+        resp_rec = client.get(recetas_url, HTTP_HOST="recetas.egalvez.es")
+        assert resp_rec.status_code == 200
+        assert resp_rec.json()["food"]["potassium_mg"] == 320.0
+
+    def test_quick_food_create_inherits_omitted_micronutrients_from_base(self, client, user_a, user_b):
+        category = FoodCategory.objects.create(name="Carnes")
+        chicken = self._create_full_chicken(category=category)
+        private_b = self._create_full_chicken(user=user_b)
+
+        client.force_login(user_a)
+        url = reverse("api_food_create")
+
+        # Payload parcial tipo modal de recetas (solo 6 nutrientes enviados)
+        payload = {
+            "name": "Pollo marinado express",
+            "base_food_id": chicken.pk,
+            "energy_kcal": 205.0,
+            "proteins_g": 21.0,
+            "carbohydrates_g": 12.0,
+            "lipids_g": 8.0,
+            "sodium_mg": 580.0,
+            "fiber_g": 0.8,
+        }
+        resp = client.post(url, data=json.dumps(payload), content_type="application/json")
+        assert resp.status_code == 200
+        res_data = resp.json()
+        assert res_data["success"] is True
+        assert res_data["food"]["base_food_id"] == chicken.pk
+
+        created = Food.objects.get(pk=res_data["food"]["id"])
+        assert created.base_food == chicken
+        assert created.category == category  # heredada
+        assert created.energy_kcal == Decimal("205.00")  # sobrescrita
+        assert created.sodium_mg == Decimal("580.00")    # sobrescrita
+        # Micronutrientes omitidos en el payload heredados intactos
+        assert created.selenium_ug == Decimal("22.00")
+        assert created.vitamin_b12_ug == Decimal("0.35")
+        assert created.potassium_mg == Decimal("320.00")
+        assert created.iron_mg == Decimal("0.90")
+        assert created.external_id == ""
+        assert created.data_source == "manual"
+
+        # También funciona con custom_weight: escala enviados y hereda omitidos a 100g
+        payload_custom = {
+            "name": "Pollo rebozado porción 200g",
+            "base_food_id": chicken.pk,
+            "portion_type": "custom_weight",
+            "portion_weight_g": 200.0,
+            "energy_kcal": 440.0,      # -> 220/100g
+            "carbohydrates_g": 30.0,   # -> 15/100g
+            "sodium_mg": 1000.0,       # -> 500/100g
+        }
+        resp_custom = client.post(url, data=json.dumps(payload_custom), content_type="application/json")
+        assert resp_custom.status_code == 200
+        created_custom = Food.objects.get(pk=resp_custom.json()["food"]["id"])
+        assert created_custom.energy_kcal == Decimal("220.00")
+        assert created_custom.carbohydrates_g == Decimal("15.00")
+        assert created_custom.sodium_mg == Decimal("500.00")
+        assert created_custom.selenium_ug == Decimal("22.00")
+        assert created_custom.proteins_g == Decimal("23.00")
+
+        # IDOR base_food_id -> 400
+        resp_idor = client.post(
+            url,
+            data=json.dumps({"name": "Hack", "base_food_id": private_b.pk}),
+            content_type="application/json",
+        )
+        assert resp_idor.status_code == 400
+
+        # Nombre duplicado exacto con base_food -> 400
+        resp_dup = client.post(
+            url,
+            data=json.dumps({"name": "Pechuga de Pollo", "base_food_id": chicken.pk}),
+            content_type="application/json",
+        )
+        assert resp_dup.status_code == 400
+
+

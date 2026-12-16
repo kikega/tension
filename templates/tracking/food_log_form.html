@@ -322,7 +322,30 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body p-4">
-                <div id="food-modal-alert" class="alert alert-danger d-none"></div>
+                <div id="food-modal-alert" class="alert alert-danger d-none" role="alert"></div>
+
+                <!-- Partir de un alimento existente (opcional) -->
+                <div class="card border-warning border-opacity-25 p-3 mb-3">
+                    <label for="qf-base-food-search" class="form-label text-warning fw-semibold small mb-1">
+                        <i class="bi bi-copy me-1" aria-hidden="true"></i>Partir de un alimento existente (opcional)
+                    </label>
+                    <input type="search"
+                           id="qf-base-food-search"
+                           list="qf-base-food-options"
+                           class="form-control form-control-sm"
+                           placeholder="Buscar alimento base (ej. Pollo) para copiar macros y micronutrientes..."
+                           autocomplete="off"
+                           autocorrect="off"
+                           autocapitalize="none"
+                           spellcheck="false">
+                    <datalist id="qf-base-food-options"></datalist>
+                    <div id="qf-base-food-status" class="d-none mt-2 small text-info d-flex flex-wrap justify-content-between align-items-center gap-2" role="status" aria-live="polite">
+                        <span>
+                            <i class="bi bi-diagram-2 me-1" aria-hidden="true"></i>Base: <strong id="qf-base-food-name"></strong> — Los micronutrientes no mostrados aquí también se heredarán automáticamente.
+                        </span>
+                        <button type="button" id="qf-clear-base-food" class="btn btn-sm btn-outline-secondary py-0 px-2">Quitar</button>
+                    </div>
+                </div>
 
                 <!-- Datos Generales -->
                 <div class="row g-3 mb-3">
@@ -545,6 +568,9 @@ document.addEventListener("DOMContentLoaded", function() {
                     if (typeof populateAllQrFoodSelects === 'function') {
                         populateAllQrFoodSelects();
                     }
+                    if (typeof populateQfBaseFoodDatalist === 'function') {
+                        populateQfBaseFoodDatalist();
+                    }
                     recalculateMainFormTotals();
                 }
             })
@@ -702,6 +728,150 @@ document.addEventListener("DOMContentLoaded", function() {
     const nutrientInputs = document.querySelectorAll('.qf-nutrient-input');
     const saveFoodBtn = document.getElementById('btn-save-quick-food');
     const foodAlert = document.getElementById('food-modal-alert');
+    const qfBaseSearch = document.getElementById('qf-base-food-search');
+    const qfBaseDatalist = document.getElementById('qf-base-food-options');
+    const qfBaseStatus = document.getElementById('qf-base-food-status');
+    const qfBaseNameEl = document.getElementById('qf-base-food-name');
+    const qfClearBaseBtn = document.getElementById('qf-clear-base-food');
+    const qfFoodDetailUrlTemplate = "{% url 'api_food_detail' 0 %}";
+
+    const qfFieldMap = [
+        { field: 'energy_kcal', id: 'qf-energy-kcal', scalable: true },
+        { field: 'proteins_g', id: 'qf-proteins-g', scalable: true },
+        { field: 'lipids_g', id: 'qf-lipids-g', scalable: true },
+        { field: 'carbohydrates_g', id: 'qf-carbohydrates-g', scalable: true },
+        { field: 'fiber_g', id: 'qf-fiber-g', scalable: true },
+        { field: 'glycemic_index', id: 'qf-glycemic-index', scalable: false },
+        { field: 'sodium_mg', id: 'qf-sodium-mg', scalable: true },
+        { field: 'potassium_mg', id: 'qf-potassium-mg', scalable: true },
+        { field: 'calcium_mg', id: 'qf-calcium-mg', scalable: true },
+        { field: 'iron_mg', id: 'qf-iron-mg', scalable: true },
+        { field: 'magnesium_mg', id: 'qf-magnesium-mg', scalable: true },
+        { field: 'zinc_mg', id: 'qf-zinc-mg', scalable: true },
+        { field: 'vitamin_c_mg', id: 'qf-vitamin-c-mg', scalable: true },
+        { field: 'vitamin_d_ug', id: 'qf-vitamin-d-ug', scalable: true },
+    ];
+
+    let qfBaseFoodId = null;
+    let qfBaseFoodData = null;
+    const qfManuallyEdited = new Set();
+    const qfBaseLabelToId = new Map();
+
+    function populateQfBaseFoodDatalist() {
+        if (!qfBaseDatalist) return;
+        qfBaseDatalist.textContent = '';
+        qfBaseLabelToId.clear();
+        const counts = new Map();
+        foodsCache.forEach(f => {
+            const k = (f.name || '').trim().toLowerCase();
+            counts.set(k, (counts.get(k) || 0) + 1);
+        });
+        foodsCache.forEach(f => {
+            const k = (f.name || '').trim().toLowerCase();
+            let label = f.name;
+            if ((counts.get(k) || 0) > 1) {
+                label = `${f.name} (${f.is_custom ? 'Propio' : 'Oficial'})`;
+            }
+            if (qfBaseLabelToId.has(label)) {
+                label = `${label} #${f.id}`;
+            }
+            qfBaseLabelToId.set(label, f.id);
+            const opt = document.createElement('option');
+            opt.value = label;
+            qfBaseDatalist.appendChild(opt);
+        });
+    }
+    populateQfBaseFoodDatalist();
+
+    function rescaleUntouchedBaseFields() {
+        if (!qfBaseFoodData) return;
+        const isCustom = modeCustom && modeCustom.checked;
+        const w = isCustom ? (parseFloat(portionWeightInput.value) || 100) : 100;
+        const factor = w / 100.0;
+
+        qfFieldMap.forEach(({ field, id, scalable }) => {
+            if (qfManuallyEdited.has(field)) return;
+            const el = document.getElementById(id);
+            if (!el) return;
+            const baseVal = qfBaseFoodData[field];
+            if (baseVal === null || baseVal === undefined) {
+                el.value = '';
+            } else if (scalable && isCustom) {
+                el.value = String(Math.round(baseVal * factor * 100) / 100);
+            } else {
+                el.value = String(baseVal);
+            }
+        });
+    }
+
+    function clearQfBaseFood() {
+        qfBaseFoodId = null;
+        qfBaseFoodData = null;
+        qfManuallyEdited.clear();
+        if (qfBaseSearch) qfBaseSearch.value = '';
+        if (qfBaseStatus) qfBaseStatus.classList.add('d-none');
+        qfFieldMap.forEach(({ id }) => {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('qf-input-modified');
+        });
+    }
+
+    async function loadQfBaseFood(foodId) {
+        const url = qfFoodDetailUrlTemplate.replace('/0/', `/${foodId}/`);
+        try {
+            const resp = await fetch(url);
+            const data = await resp.json();
+            if (!resp.ok || !data.success || !data.food) return;
+
+            qfBaseFoodId = data.food.id;
+            qfBaseFoodData = data.food;
+            qfManuallyEdited.clear();
+
+            if (mode100g) {
+                mode100g.checked = true;
+            }
+            const catEl = document.getElementById('qf-category');
+            if (catEl && data.food.category) {
+                catEl.value = String(data.food.category);
+            }
+            qfFieldMap.forEach(({ field, id }) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.classList.remove('qf-input-modified');
+                el.value = data.food[field] !== null && data.food[field] !== undefined ? String(data.food[field]) : '';
+            });
+            if (qfBaseNameEl) qfBaseNameEl.textContent = data.food.name;
+            if (qfBaseStatus) qfBaseStatus.classList.remove('d-none');
+            updatePortionModeUI();
+            const nameEl = document.getElementById('qf-name');
+            if (nameEl && !nameEl.value.trim()) {
+                nameEl.placeholder = `Ej. ${data.food.name} marinado y rebozado`;
+                nameEl.focus();
+            }
+        } catch (err) {
+            console.error('Error cargando alimento base:', err);
+        }
+    }
+
+    if (qfBaseSearch) {
+        qfBaseSearch.addEventListener('change', () => {
+            const id = qfBaseLabelToId.get(qfBaseSearch.value.trim());
+            if (id) loadQfBaseFood(id);
+        });
+    }
+    if (qfClearBaseBtn) {
+        qfClearBaseBtn.addEventListener('click', clearQfBaseFood);
+    }
+
+    qfFieldMap.forEach(({ field, id }) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', () => {
+            if (!qfBaseFoodData) return;
+            qfManuallyEdited.add(field);
+            el.classList.add('qf-input-modified');
+        });
+    });
 
     function updatePortionModeUI() {
         const isCustom = modeCustom.checked;
@@ -721,6 +891,7 @@ document.addEventListener("DOMContentLoaded", function() {
             document.getElementById('lbl-qf-carbs').textContent = 'Carbohidratos (g / 100g)';
             document.getElementById('lbl-qf-fiber').textContent = 'Fibra (g / 100g)';
         }
+        rescaleUntouchedBaseFields();
         updateNutrientPreviews();
     }
 
@@ -787,6 +958,7 @@ document.addEventListener("DOMContentLoaded", function() {
 
             const payload = {
                 name: name,
+                base_food_id: qfBaseFoodId,
                 category: document.getElementById('qf-category').value || null,
                 portion_type: modeCustom.checked ? "custom_weight" : "100g",
                 portion_weight_g: modeCustom.checked ? (parseFloat(portionWeightInput.value) || 100) : 100,
@@ -831,6 +1003,7 @@ document.addEventListener("DOMContentLoaded", function() {
                 const newFood = data.food;
                 foodMap[newFood.id] = newFood;
                 foodsCache.push(newFood);
+                populateQfBaseFoodDatalist();
 
                 // Actualizar todos los select de alimentos en la página
                 document.querySelectorAll('select[name$="-food"], .qr-ingredient-food-select').forEach(select => {
@@ -847,7 +1020,9 @@ document.addEventListener("DOMContentLoaded", function() {
 
                 // Limpiar inputs del modal
                 document.getElementById('qf-name').value = '';
+                document.getElementById('qf-glycemic-index').value = '';
                 nutrientInputs.forEach(i => i.value = '');
+                clearQfBaseFood();
                 updateNutrientPreviews();
 
                 // Si se originó desde el creador de recetas, añadirlo como ingrediente a la receta

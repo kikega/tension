@@ -5,57 +5,173 @@
 <div class="row mb-4 align-items-center">
     <div class="col">
         <h1 class="h3 mb-0 text-white">
-            <i class="bi bi-egg-fried text-warning me-2"></i>{% if form.instance.pk %}Editar Alimento{% else %}Nuevo Alimento{% endif %}
+            <i class="bi bi-egg-fried text-warning me-2" aria-hidden="true"></i>{% if form.instance.pk %}Editar Alimento{% else %}Nuevo Alimento{% endif %}
         </h1>
         <p class="text-muted mb-0 small">Introduce los datos y la composición nutricional estandarizada por 100g</p>
     </div>
     <div class="col-auto">
         <a href="{% url 'food_list' %}" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left me-1"></i> Volver al Catálogo
+            <i class="bi bi-arrow-left me-1" aria-hidden="true"></i> Volver al Catálogo
         </a>
     </div>
 </div>
 
-<form method="post">
+<form method="post" id="food-catalog-form">
     {% csrf_token %}
-    
+    {{ form.base_food }}
+
     {% if form.errors %}
-        <div class="alert alert-danger shadow-sm mb-4">
-            <i class="bi bi-exclamation-triangle-fill me-2"></i>Por favor revisa los errores en el formulario.
+        <div class="alert alert-danger shadow-sm mb-4" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2" aria-hidden="true"></i>Por favor revisa los errores en el formulario.
+            {% if form.non_field_errors %}
+                <ul class="mb-0 mt-2 small">
+                    {% for err in form.non_field_errors %}
+                        <li>{{ err }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
         </div>
+    {% endif %}
+
+    <!-- 0. Partir de un alimento existente (opcional) -->
+    {% if is_create_mode %}
+    <div class="card shadow-sm mb-4 border-warning border-opacity-25">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span>
+                <i class="bi bi-copy text-warning me-2" aria-hidden="true"></i>Partir de un alimento existente (opcional)
+            </span>
+            <span class="small text-muted">Copia todos sus macros y micronutrientes y edita solo lo que cambie</span>
+        </div>
+        <div class="card-body">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-9">
+                    <label for="base-food-search" class="form-label fw-semibold text-light">Buscar alimento base</label>
+                    <input type="search"
+                           id="base-food-search"
+                           list="base-food-options"
+                           class="form-control"
+                           placeholder="Ej. Pechuga de pollo, Arroz, Leche..."
+                           autocomplete="off"
+                           autocorrect="off"
+                           autocapitalize="none"
+                           spellcheck="false"
+                           value="{% if base_food %}{{ base_food.name }}{% endif %}">
+                    <datalist id="base-food-options"></datalist>
+                </div>
+                <div class="col-md-3 d-grid">
+                    <button type="button" id="btn-load-base-food" class="btn btn-outline-warning">
+                        <i class="bi bi-download me-1" aria-hidden="true"></i> Cargar valores
+                    </button>
+                </div>
+            </div>
+
+            <div id="base-food-active-banner" class="alert alert-warning bg-warning bg-opacity-10 border-warning border-opacity-25 text-light mt-3 mb-0 {% if not base_food %}d-none{% endif %}">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <i class="bi bi-diagram-2 text-warning" aria-hidden="true"></i>
+                        <span>Copiado de: <strong id="base-food-active-name">{% if base_food %}{{ base_food.name }}{% endif %}</strong></span>
+                        <span class="diff-status-badge is-modified" id="base-food-modified-counter">
+                            <i class="bi bi-pencil-fill" aria-hidden="true"></i> 0 campos modificados
+                        </span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" id="btn-reset-all-base" class="btn btn-sm btn-outline-warning">
+                            <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Restaurar todo al base
+                        </button>
+                        <button type="button" id="btn-clear-base-food" class="btn btn-sm btn-outline-secondary">
+                            <i class="bi bi-x-lg me-1" aria-hidden="true"></i> Quitar alimento base
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="base-food-live-status" class="small text-info mt-2" role="status" aria-live="polite"></div>
+        </div>
+    </div>
+    {% elif base_food %}
+    <div class="alert alert-warning bg-warning bg-opacity-10 border-warning border-opacity-25 text-light mb-4" id="base-food-active-banner">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <i class="bi bi-diagram-2 text-warning" aria-hidden="true"></i>
+                <span>Alimento base de referencia: <strong id="base-food-active-name">{{ base_food.name }}</strong></span>
+                <span class="diff-status-badge is-modified" id="base-food-modified-counter">
+                    <i class="bi bi-pencil-fill" aria-hidden="true"></i> 0 campos modificados
+                </span>
+            </div>
+            <button type="button" id="btn-reset-all-base" class="btn btn-sm btn-outline-warning">
+                <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i> Restaurar todo al base
+            </button>
+        </div>
+        <div id="base-food-live-status" class="small text-info mt-2" role="status" aria-live="polite"></div>
+    </div>
     {% endif %}
 
     <!-- 1. Datos Generales -->
     <div class="card shadow-sm mb-4">
         <div class="card-header">
-            <i class="bi bi-info-circle text-warning me-2"></i>Datos Generales
+            <i class="bi bi-info-circle text-warning me-2" aria-hidden="true"></i>Datos Generales
         </div>
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-6">
-                    <label class="form-label fw-semibold text-light">Nombre *</label>
+                    <label for="{{ form.name.id_for_label }}" class="form-label fw-semibold text-light">Nombre <span aria-hidden="true">*</span></label>
                     {{ form.name }}
+                    {% if form.name.errors %}
+                        <div class="text-danger small mt-1">{{ form.name.errors|join:" " }}</div>
+                    {% endif %}
                 </div>
-                <div class="col-md-6">
-                    <label class="form-label fw-semibold text-light">Categoría</label>
+                <div class="col-md-6 food-diff-field" data-diff-field="category" data-diff-type="select">
+                    <div class="diff-header">
+                        <label for="{{ form.category.id_for_label }}" class="form-label fw-semibold text-light">Categoría</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.category }}
                 </div>
-                <div class="col-md-6">
-                    <label class="form-label fw-semibold text-light">Estacionalidad</label>
+                <div class="col-md-6 food-diff-field" data-diff-field="seasonality" data-diff-type="select">
+                    <div class="diff-header">
+                        <label for="{{ form.seasonality.id_for_label }}" class="form-label fw-semibold text-light">Estacionalidad</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.seasonality }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label fw-semibold text-light">Porción comestible (%)</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="edible_portion" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.edible_portion.id_for_label }}" class="form-label fw-semibold text-light">Porción comestible (%)</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.edible_portion }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label fw-semibold text-light">Valoración Nutricional</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="nutritional_rating" data-diff-type="text">
+                    <div class="diff-header">
+                        <label for="{{ form.nutritional_rating.id_for_label }}" class="form-label fw-semibold text-light">Valoración Nutricional</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.nutritional_rating }}
                 </div>
-                <div class="col-md-12">
-                    <label class="form-label text-muted">Descripción</label>
+                <div class="col-md-12 food-diff-field" data-diff-field="description" data-diff-type="text">
+                    <div class="diff-header">
+                        <label for="{{ form.description.id_for_label }}" class="form-label text-muted">Descripción</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.description }}
                 </div>
+                {% if form.is_official %}
+                <div class="col-md-12">
+                    <div class="form-check form-switch pt-1">
+                        {{ form.is_official }}
+                        <label class="form-check-label text-light fw-semibold" for="{{ form.is_official.id_for_label }}">
+                            {{ form.is_official.label }}
+                        </label>
+                        <div class="form-text text-muted small">{{ form.is_official.help_text }}</div>
+                    </div>
+                </div>
+                {% elif is_create_mode %}
+                <div class="col-md-12">
+                    <p class="small text-muted mb-0">
+                        <i class="bi bi-person-lock me-1" aria-hidden="true"></i>Este alimento se guardará en tu catálogo personal (solo visible para ti).
+                    </p>
+                </div>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -63,40 +179,64 @@
     <!-- 2. Macronutrientes -->
     <div class="card shadow-sm mb-4">
         <div class="card-header">
-            <i class="bi bi-fire text-warning me-2"></i>Macronutrientes (por 100 g)
+            <i class="bi bi-fire text-warning me-2" aria-hidden="true"></i>Macronutrientes (por 100 g)
         </div>
         <div class="card-body">
             <div class="row g-3">
-                <div class="col-md-3">
-                    <label class="form-label fw-semibold text-warning">{{ form.energy_kcal.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="energy_kcal" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.energy_kcal.id_for_label }}" class="form-label fw-semibold text-warning">{{ form.energy_kcal.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.energy_kcal }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label fw-semibold text-info">{{ form.proteins_g.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="proteins_g" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.proteins_g.id_for_label }}" class="form-label fw-semibold text-info">{{ form.proteins_g.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.proteins_g }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label fw-semibold text-danger">{{ form.lipids_g.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="lipids_g" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.lipids_g.id_for_label }}" class="form-label fw-semibold text-danger">{{ form.lipids_g.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.lipids_g }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.cholesterol_mg.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="cholesterol_mg" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.cholesterol_mg.id_for_label }}" class="form-label text-light">{{ form.cholesterol_mg.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.cholesterol_mg }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label fw-semibold text-success">{{ form.carbohydrates_g.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="carbohydrates_g" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.carbohydrates_g.id_for_label }}" class="form-label fw-semibold text-success">{{ form.carbohydrates_g.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.carbohydrates_g }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.glycemic_index.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="glycemic_index" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.glycemic_index.id_for_label }}" class="form-label text-light">{{ form.glycemic_index.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.glycemic_index }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.fiber_g.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="fiber_g" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.fiber_g.id_for_label }}" class="form-label text-light">{{ form.fiber_g.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.fiber_g }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.water_g.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="water_g" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.water_g.id_for_label }}" class="form-label text-light">{{ form.water_g.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.water_g }}
                 </div>
             </div>
@@ -106,44 +246,71 @@
     <!-- 3. Minerales -->
     <div class="card shadow-sm mb-4">
         <div class="card-header">
-            <i class="bi bi-gem text-info me-2"></i>Minerales (por 100 g)
+            <i class="bi bi-gem text-info me-2" aria-hidden="true"></i>Minerales (por 100 g)
         </div>
         <div class="card-body">
             <div class="row g-3">
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.calcium_mg.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="calcium_mg" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.calcium_mg.id_for_label }}" class="form-label text-light">{{ form.calcium_mg.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.calcium_mg }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.iron_mg.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="iron_mg" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.iron_mg.id_for_label }}" class="form-label text-light">{{ form.iron_mg.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.iron_mg }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.iodine_ug.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="iodine_ug" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.iodine_ug.id_for_label }}" class="form-label text-light">{{ form.iodine_ug.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.iodine_ug }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.magnesium_mg.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="magnesium_mg" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.magnesium_mg.id_for_label }}" class="form-label text-light">{{ form.magnesium_mg.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.magnesium_mg }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.zinc_mg.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="zinc_mg" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.zinc_mg.id_for_label }}" class="form-label text-light">{{ form.zinc_mg.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.zinc_mg }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.sodium_mg.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="sodium_mg" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.sodium_mg.id_for_label }}" class="form-label text-light">{{ form.sodium_mg.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.sodium_mg }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.potassium_mg.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="potassium_mg" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.potassium_mg.id_for_label }}" class="form-label text-light">{{ form.potassium_mg.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.potassium_mg }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.phosphorus_mg.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="phosphorus_mg" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.phosphorus_mg.id_for_label }}" class="form-label text-light">{{ form.phosphorus_mg.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.phosphorus_mg }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.selenium_ug.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="selenium_ug" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.selenium_ug.id_for_label }}" class="form-label text-light">{{ form.selenium_ug.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.selenium_ug }}
                 </div>
             </div>
@@ -153,44 +320,71 @@
     <!-- 4. Vitaminas -->
     <div class="card shadow-sm mb-4">
         <div class="card-header">
-            <i class="bi bi-capsule text-success me-2"></i>Vitaminas (por 100 g)
+            <i class="bi bi-capsule text-success me-2" aria-hidden="true"></i>Vitaminas (por 100 g)
         </div>
         <div class="card-body">
             <div class="row g-3">
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.thiamine_mg.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="thiamine_mg" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.thiamine_mg.id_for_label }}" class="form-label text-light">{{ form.thiamine_mg.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.thiamine_mg }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.riboflavin_mg.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="riboflavin_mg" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.riboflavin_mg.id_for_label }}" class="form-label text-light">{{ form.riboflavin_mg.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.riboflavin_mg }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.vitamin_b6_mg.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="vitamin_b6_mg" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.vitamin_b6_mg.id_for_label }}" class="form-label text-light">{{ form.vitamin_b6_mg.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.vitamin_b6_mg }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.folate_ug.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="folate_ug" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.folate_ug.id_for_label }}" class="form-label text-light">{{ form.folate_ug.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.folate_ug }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.vitamin_b12_ug.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="vitamin_b12_ug" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.vitamin_b12_ug.id_for_label }}" class="form-label text-light">{{ form.vitamin_b12_ug.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.vitamin_b12_ug }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.vitamin_c_mg.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="vitamin_c_mg" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.vitamin_c_mg.id_for_label }}" class="form-label text-light">{{ form.vitamin_c_mg.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.vitamin_c_mg }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.vitamin_a_ug.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="vitamin_a_ug" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.vitamin_a_ug.id_for_label }}" class="form-label text-light">{{ form.vitamin_a_ug.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.vitamin_a_ug }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.vitamin_d_ug.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="vitamin_d_ug" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.vitamin_d_ug.id_for_label }}" class="form-label text-light">{{ form.vitamin_d_ug.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.vitamin_d_ug }}
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label text-light">{{ form.vitamin_e_mg.label }}</label>
+                <div class="col-md-3 food-diff-field" data-diff-field="vitamin_e_mg" data-diff-type="number">
+                    <div class="diff-header">
+                        <label for="{{ form.vitamin_e_mg.id_for_label }}" class="form-label text-light">{{ form.vitamin_e_mg.label }}</label>
+                        <span class="diff-meta"></span>
+                    </div>
                     {{ form.vitamin_e_mg }}
                 </div>
             </div>
@@ -200,8 +394,315 @@
     <div class="d-grid gap-2 d-md-flex justify-content-md-end mb-4">
         <a href="{% url 'food_list' %}" class="btn btn-outline-secondary px-4">Cancelar</a>
         <button type="submit" class="btn btn-warning px-5 fw-bold">
-            <i class="bi bi-check-circle me-1"></i> Guardar Alimento
+            <i class="bi bi-check-circle me-1" aria-hidden="true"></i> Guardar Alimento
         </button>
     </div>
 </form>
+
+{{ base_food_payload|json_script:"initial-base-food-data" }}
+{{ available_base_foods|json_script:"available-base-foods-data" }}
 {% endblock content %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('food-catalog-form');
+    if (!form) return;
+
+    const baseFoodHidden = document.getElementById('id_base_food');
+    const nameInput = document.getElementById('id_name');
+    const searchInput = document.getElementById('base-food-search');
+    const datalist = document.getElementById('base-food-options');
+    const loadBtn = document.getElementById('btn-load-base-food');
+    const resetAllBtn = document.getElementById('btn-reset-all-base');
+    const clearBaseBtn = document.getElementById('btn-clear-base-food');
+    const activeBanner = document.getElementById('base-food-active-banner');
+    const activeNameEl = document.getElementById('base-food-active-name');
+    const modifiedCounterEl = document.getElementById('base-food-modified-counter');
+    const liveStatusEl = document.getElementById('base-food-live-status');
+
+    const foodDetailUrlTemplate = "{% url 'api_food_detail' 0 %}";
+    const isCreateMode = {{ is_create_mode|yesno:"true,false" }};
+
+    const diffContainers = Array.from(form.querySelectorAll('.food-diff-field'));
+    const labelToFoodId = new Map();
+
+    let activeBaseFood = null;
+    try {
+        const rawInitial = document.getElementById('initial-base-food-data');
+        if (rawInitial) {
+            activeBaseFood = JSON.parse(rawInitial.textContent || 'null');
+        }
+    } catch (e) {
+        activeBaseFood = null;
+    }
+
+    // Poblar datalist de alimentos base disponibles sin colisiones de nombre
+    const availableFoodsEl = document.getElementById('available-base-foods-data');
+    if (availableFoodsEl && datalist) {
+        try {
+            const foods = JSON.parse(availableFoodsEl.textContent || '[]');
+            const nameCounts = new Map();
+            foods.forEach(f => {
+                const key = (f.name || '').trim().toLowerCase();
+                nameCounts.set(key, (nameCounts.get(key) || 0) + 1);
+            });
+
+            foods.forEach(f => {
+                const key = (f.name || '').trim().toLowerCase();
+                let label = f.name;
+                if ((nameCounts.get(key) || 0) > 1) {
+                    label = `${f.name} (${f.is_custom ? 'Propio' : 'Oficial'})`;
+                }
+                if (labelToFoodId.has(label)) {
+                    label = `${label} #${f.id}`;
+                }
+                labelToFoodId.set(label, f.id);
+                const opt = document.createElement('option');
+                opt.value = label;
+                datalist.appendChild(opt);
+            });
+        } catch (e) {
+            console.error('Error al cargar lista de alimentos base:', e);
+        }
+    }
+
+    function getFieldInput(container) {
+        const fieldName = container.dataset.diffField;
+        return form.querySelector(`[name="${fieldName}"]`);
+    }
+
+    function normalizeForCompare(rawValue, type) {
+        const str = rawValue === null || rawValue === undefined ? '' : String(rawValue).trim();
+        if (type === 'number') {
+            if (str === '') return null;
+            const num = parseFloat(str.replace(',', '.'));
+            return Number.isNaN(num) ? str : num;
+        }
+        return str;
+    }
+
+    function valuesAreEqual(currentVal, baseVal, type) {
+        const a = normalizeForCompare(currentVal, type);
+        const b = normalizeForCompare(baseVal, type);
+        if (a === null && b === null) return true;
+        if (a === null || b === null) return false;
+        if (type === 'number' && typeof a === 'number' && typeof b === 'number') {
+            return Math.abs(a - b) < 1e-6;
+        }
+        return String(a) === String(b);
+    }
+
+    function formatBaseDisplay(baseVal, type, inputEl) {
+        if (baseVal === null || baseVal === undefined || baseVal === '') {
+            return 'vacío';
+        }
+        if (type === 'select' && inputEl && inputEl.tagName === 'SELECT') {
+            const opt = Array.from(inputEl.options).find(o => String(o.value) === String(baseVal));
+            return opt ? opt.textContent.trim() : String(baseVal);
+        }
+        return String(baseVal);
+    }
+
+    function setInputValue(inputEl, value) {
+        if (!inputEl) return;
+        if (value === null || value === undefined) {
+            inputEl.value = '';
+        } else {
+            inputEl.value = String(value);
+        }
+    }
+
+    function hasUserEditedValues() {
+        return diffContainers.some(container => {
+            const input = getFieldInput(container);
+            if (!input) return false;
+            const fieldName = container.dataset.diffField;
+            if (fieldName === 'seasonality' && input.value === 'all' && !activeBaseFood) {
+                return false;
+            }
+            if (activeBaseFood) {
+                return !valuesAreEqual(input.value, activeBaseFood[fieldName], container.dataset.diffType);
+            }
+            return String(input.value || '').trim() !== '';
+        });
+    }
+
+    function refreshDiffUI() {
+        let modifiedCount = 0;
+
+        diffContainers.forEach(container => {
+            const input = getFieldInput(container);
+            const meta = container.querySelector('.diff-meta');
+            if (!input || !meta) return;
+
+            container.classList.remove('is-inherited', 'is-modified');
+            meta.textContent = '';
+
+            if (!activeBaseFood) return;
+
+            const fieldName = container.dataset.diffField;
+            const type = container.dataset.diffType;
+            const baseVal = activeBaseFood[fieldName];
+            const isEqual = valuesAreEqual(input.value, baseVal, type);
+
+            if (!isEqual) {
+                modifiedCount += 1;
+                container.classList.add('is-modified');
+
+                const badge = document.createElement('span');
+                badge.className = 'diff-status-badge is-modified';
+                badge.textContent = 'Modificado';
+                meta.appendChild(badge);
+
+                const resetBtn = document.createElement('button');
+                resetBtn.type = 'button';
+                resetBtn.className = 'btn-reset-base';
+                const displayVal = formatBaseDisplay(baseVal, type, input);
+                resetBtn.textContent = `↺ ${displayVal}`;
+                resetBtn.title = `Restaurar valor de ${activeBaseFood.name} (${displayVal})`;
+                resetBtn.addEventListener('click', () => {
+                    setInputValue(input, baseVal);
+                    refreshDiffUI();
+                    if (liveStatusEl) {
+                        liveStatusEl.textContent = `Campo restaurado al valor de ${activeBaseFood.name}.`;
+                    }
+                });
+                meta.appendChild(resetBtn);
+            } else if (baseVal !== null && baseVal !== undefined && String(baseVal).trim() !== '') {
+                container.classList.add('is-inherited');
+                const badge = document.createElement('span');
+                badge.className = 'diff-status-badge is-inherited';
+                badge.textContent = 'Heredado';
+                meta.appendChild(badge);
+            }
+        });
+
+        if (activeBanner) {
+            if (activeBaseFood) {
+                activeBanner.classList.remove('d-none');
+                if (activeNameEl) activeNameEl.textContent = activeBaseFood.name;
+                if (modifiedCounterEl) {
+                    const plural = modifiedCount === 1 ? 'campo modificado' : 'campos modificados';
+                    modifiedCounterEl.textContent = `${modifiedCount} ${plural}`;
+                }
+            } else {
+                activeBanner.classList.add('d-none');
+            }
+        }
+    }
+
+    function applyBaseFood(foodData, announce = true) {
+        activeBaseFood = foodData;
+        if (baseFoodHidden) baseFoodHidden.value = String(foodData.id);
+        diffContainers.forEach(container => {
+            const input = getFieldInput(container);
+            const fieldName = container.dataset.diffField;
+            setInputValue(input, foodData[fieldName]);
+        });
+        if (nameInput && isCreateMode && !nameInput.value.trim()) {
+            nameInput.placeholder = `Ej. ${foodData.name} marinado y rebozado`;
+            nameInput.focus();
+        }
+        refreshDiffUI();
+        if (announce && liveStatusEl) {
+            liveStatusEl.textContent = `Valores nutricionales copiados de «${foodData.name}». Modifica solo las variables que cambien.`;
+        }
+    }
+
+    async function loadBaseFoodById(foodId) {
+        if (!foodId) return;
+        const url = foodDetailUrlTemplate.replace('/0/', `/${foodId}/`);
+        if (liveStatusEl) liveStatusEl.textContent = 'Cargando composición nutricional...';
+        try {
+            const resp = await fetch(url);
+            const data = await resp.json();
+            if (!resp.ok || !data.success || !data.food) {
+                if (liveStatusEl) liveStatusEl.textContent = 'No se pudo cargar el alimento seleccionado.';
+                return;
+            }
+            if (hasUserEditedValues() && (!activeBaseFood || activeBaseFood.id !== data.food.id)) {
+                const ok = window.confirm(`¿Reemplazar los valores actuales del formulario con los de «${data.food.name}»?`);
+                if (!ok) {
+                    if (liveStatusEl) liveStatusEl.textContent = '';
+                    return;
+                }
+            }
+            applyBaseFood(data.food, true);
+        } catch (err) {
+            if (liveStatusEl) liveStatusEl.textContent = 'Error de conexión al cargar el alimento base.';
+        }
+    }
+
+    function resolveSelectedBaseFoodId() {
+        if (!searchInput) return null;
+        const val = searchInput.value.trim();
+        if (!val) return null;
+        if (labelToFoodId.has(val)) return labelToFoodId.get(val);
+        // Búsqueda exacta insensible a mayúsculas
+        const lower = val.toLowerCase();
+        for (const [label, id] of labelToFoodId.entries()) {
+            if (label.toLowerCase() === lower) return id;
+        }
+        return null;
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('change', () => {
+            const id = resolveSelectedBaseFoodId();
+            if (id) loadBaseFoodById(id);
+        });
+    }
+
+    if (loadBtn) {
+        loadBtn.addEventListener('click', () => {
+            const id = resolveSelectedBaseFoodId();
+            if (!id) {
+                if (liveStatusEl) liveStatusEl.textContent = 'Selecciona un alimento válido de la lista para cargar sus valores.';
+                return;
+            }
+            loadBaseFoodById(id);
+        });
+    }
+
+    if (resetAllBtn) {
+        resetAllBtn.addEventListener('click', () => {
+            if (!activeBaseFood) return;
+            applyBaseFood(activeBaseFood, false);
+            if (liveStatusEl) {
+                liveStatusEl.textContent = `Todos los campos se han restaurado a los valores de «${activeBaseFood.name}».`;
+            }
+        });
+    }
+
+    if (clearBaseBtn) {
+        clearBaseBtn.addEventListener('click', () => {
+            activeBaseFood = null;
+            if (baseFoodHidden) baseFoodHidden.value = '';
+            if (searchInput) searchInput.value = '';
+            if (nameInput) nameInput.placeholder = '';
+            refreshDiffUI();
+            if (liveStatusEl) {
+                liveStatusEl.textContent = 'Referencia al alimento base eliminada. Los valores actuales se mantienen.';
+            }
+        });
+    }
+
+    diffContainers.forEach(container => {
+        const input = getFieldInput(container);
+        if (!input) return;
+        const evt = input.tagName === 'SELECT' ? 'change' : 'input';
+        input.addEventListener(evt, refreshDiffUI);
+    });
+
+    // Inicializar estado si llegó precargado con ?from=<pk> o al editar una variante
+    if (activeBaseFood) {
+        if (isCreateMode && nameInput && !nameInput.value.trim()) {
+            nameInput.placeholder = `Ej. ${activeBaseFood.name} marinado y rebozado`;
+            nameInput.focus();
+        }
+        refreshDiffUI();
+    }
+});
+</script>
+{% endblock extra_js %}

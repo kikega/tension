@@ -26,11 +26,12 @@ class FoodAdmin(admin.ModelAdmin):
     list_display = ("name", "category", "seasonality", "data_source", "glycemic_index", "energy_kcal", "proteins_g", "carbohydrates_g", "lipids_g")
     list_filter = ("category", "seasonality", "data_source", "allergens")
     search_fields = ("name", "external_id")
+    autocomplete_fields = ("base_food",)
     filter_horizontal = ("allergens",)
     inlines = [HouseholdMeasureInline]
     fieldsets = (
         ("Datos Generales", {
-            "fields": ("category", "name", "description", "seasonality", "edible_portion", "nutritional_rating", "allergens", "data_source", "external_id")
+            "fields": ("category", "name", "base_food", "description", "seasonality", "edible_portion", "nutritional_rating", "allergens", "data_source", "external_id")
         }),
         ("Macronutrientes", {
             "fields": ("energy_kcal", "proteins_g", "lipids_g", "cholesterol_mg", "carbohydrates_g", "glycemic_index", "fiber_g", "water_g")
